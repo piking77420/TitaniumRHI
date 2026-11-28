@@ -357,6 +357,17 @@ namespace TiRHI::Vulkan
         getcurrentFrameCmb().drawIndexed(indexCount, instanceCount, firstIndex, vertexOffset, firstInstance);
     }
 
+    void CommandList::drawIndexedIndirect(Buffer& buffer, uint64_t offset, uint32_t drawCount, uint32_t stride)
+    {
+        assert(buffer.getState() == ResourceState::IndirectArgument);
+
+        if (!buffer) [[unlikely]]
+            return;
+
+        getcurrentFrameCmb().drawIndexedIndirect(buffer.getVkBufferFrame(), static_cast<vk::DeviceSize>(offset),
+                                                 drawCount, stride);
+    }
+
     void CommandList::pushConstant(void* data, uint32_t size)
     {
         if (data == nullptr || size == 0)
@@ -379,13 +390,10 @@ namespace TiRHI::Vulkan
         }
     }
 
-    void CommandList::upload2d(Texture& texture, std::span<const std::byte> data, TransitionMode transitionMode)
+    void CommandList::upload2d(Texture& texture, std::span<const std::byte> data)
     {
         if (!texture) [[unlikely]]
             return;
-
-        if (transitionMode == TransitionMode::Automatic)
-            transitionResource(texture, ResourceState::CopyDestination);
 
         assert(texture.getState() == ResourceState::CopyDestination);
         std::array<vk::BufferImageCopy, 1> bufferImageCopy{};
@@ -424,17 +432,13 @@ namespace TiRHI::Vulkan
         trackResource(texture);
     }
 
-    void CommandList::uploadBuffer(Buffer& buffer, uint64_t offset, std::span<const std::byte> data,
-                                   TransitionMode transitionMode)
+    void CommandList::uploadBuffer(Buffer& buffer, uint64_t offset, std::span<const std::byte> data)
     {
         if (!buffer) [[unlikely]]
             return;
 
         if (data.empty())
             return;
-
-        if (transitionMode == TransitionMode::Automatic)
-            transitionResource(buffer, ResourceState::CopyDestination);
 
         assert(buffer.getState() == ResourceState::CopyDestination);
 

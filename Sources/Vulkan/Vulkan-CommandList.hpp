@@ -19,9 +19,8 @@ namespace TiRHI::Vulkan
     class GraphicPipeline;
     class DescriptorSet;
     class Sampler;
-    using TrackedResource = std::variant<Texture*, Sampler*, std::pair<Buffer*, uint32_t>, RenderTargets*, GraphicPipeline*,
-                     std::pair<DescriptorSet*, uint32_t>, Private::StagingBuffer>;
-
+    using TrackedResource = std::variant<Texture*, Sampler*, std::pair<Buffer*, uint32_t>, RenderTargets*,
+                                         GraphicPipeline*, std::pair<DescriptorSet*, uint32_t>, Private::StagingBuffer>;
 
     class CommandList : public BaseCommandList<CommandList, Device, Vulkan::RenderTargets, Vulkan::RenderPassDescriptor,
                                                Vulkan::GraphicPipeline, DescriptorSet>
@@ -73,13 +72,13 @@ namespace TiRHI::Vulkan
         void drawIndexed(uint32_t indexCount, uint32_t instanceCount, uint32_t firstIndex, int32_t vertexOffset,
                          uint32_t firstInstance);
 
+        void drawIndexedIndirect(Buffer& buffer, uint64_t offset, uint32_t drawCount, uint32_t stride);
+
         void pushConstant(void* data, uint32_t size);
 
-        void upload2d(Texture& texture, std::span<const std::byte> data,
-                      TransitionMode transitionMode = TransitionMode::Automatic);
+        void upload2d(Texture& texture, std::span<const std::byte> data);
 
-        void uploadBuffer(Buffer& buffer, uint64_t offset, std::span<const std::byte> data,
-                          TransitionMode transitionMode = TransitionMode::Automatic);
+        void uploadBuffer(Buffer& buffer, uint64_t offset, std::span<const std::byte> data);
 
         vk::CommandBuffer getcurrentFrameCmb() const;
 
@@ -100,7 +99,7 @@ namespace TiRHI::Vulkan
         static vk::ImageMemoryBarrier makeImageBarrier(Texture& texture, ResourceState current, ResourceState target);
 
         static vk::BufferMemoryBarrier makeBufferBarrier(Buffer& buffer, ResourceState current, ResourceState target);
-        
+
         void trackResource(Texture& texture);
 
         void trackResource(Sampler& sampler);

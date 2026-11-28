@@ -155,7 +155,7 @@ namespace TiRHI
         }
     }
 
-     constexpr bool isStencilFormat(Format format) noexcept
+    constexpr bool isStencilFormat(Format format) noexcept
     {
         switch (format)
         {
@@ -683,7 +683,7 @@ namespace TiRHI
     // Default : for most buffers optimize for Gpu (SSBO, Vertex)
     // Upload : host wirtable
     // Readback : for readBacks
-        // TODO / may remove this since staging buffer are now hide
+    // TODO / may remove this since staging buffer are now hide
 #define RHI_DESCRIPTOR_BUFFER_MEMORY_TYPE_LIST(X)                                                                      \
     X(Default)                                                                                                         \
     X(Upload)                                                                                                          \
@@ -797,6 +797,45 @@ namespace TiRHI
     IMPLEMENT_TO_STRING_TITANIUM(IndexType, RHI_INDEX_TYPE_LIST)
 
     using LogCallBackSignature = void (*)(const std::wstring&, RhiApi, RhiMessageSeverity);
+
+    // Indexed draw
+    struct DrawIndexedIndirectCommand
+    {
+        uint32_t indexCount;
+        uint32_t instanceCount;
+        uint32_t firstIndex;
+        int32_t vertexOffset;
+        uint32_t firstInstance;
+    };
+    static_assert(sizeof(DrawIndexedIndirectCommand) == 20);
+
+    // Non-indexed draw
+    struct DrawIndirectCommand
+    {
+        uint32_t vertexCount;
+        uint32_t instanceCount;
+        uint32_t firstVertex;
+        uint32_t firstInstance;
+    };
+    static_assert(sizeof(DrawIndirectCommand) == 16);
+
+    // Compute dispatch
+    struct DispatchIndirectCommand
+    {
+        uint32_t groupCountX;
+        uint32_t groupCountY;
+        uint32_t groupCountZ;
+    };
+    static_assert(sizeof(DispatchIndirectCommand) == 12);
+
+    // Mesh shader dispatch
+    struct DrawMeshTasksIndirectCommand
+    {
+        uint32_t groupCountX;
+        uint32_t groupCountY;
+        uint32_t groupCountZ;
+    };
+    static_assert(sizeof(DrawMeshTasksIndirectCommand) == 12);
 
     struct RhiCreate
     {
