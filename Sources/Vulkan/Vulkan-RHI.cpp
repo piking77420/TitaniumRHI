@@ -20,6 +20,11 @@ namespace TiRHI::Vulkan
     {
         std::vector<Adapter::Features> result;
 
+        if (supportExtension(extensions, VK_KHR_DRAW_INDIRECT_COUNT_EXTENSION_NAME))
+        {
+            result.push_back(Adapter::Features::DrawIndirect);
+        }
+
         const bool accelerationStructure = supportExtension(extensions, VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
 
         if (accelerationStructure && supportExtension(extensions, VK_KHR_RAY_QUERY_EXTENSION_NAME))

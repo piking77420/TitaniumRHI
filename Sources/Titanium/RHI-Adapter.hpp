@@ -13,8 +13,10 @@ namespace TiRHI
     class Adapter
     {
     public:
+        // TODO USE LIST DEFINE
         enum struct Features
         {
+            DrawIndirect,
             RayQuery,
             RayTracingPipeline,
             MeshShader,
@@ -26,6 +28,8 @@ namespace TiRHI
 
             switch (features)
             {
+            case TiRHI::Adapter::Features::DrawIndirect:
+                return "DrawIndirect"sv;
             case TiRHI::Adapter::Features::RayQuery:
                 return "RayQuery"sv;
             case TiRHI::Adapter::Features::RayTracingPipeline:
@@ -43,6 +47,8 @@ namespace TiRHI
 
             switch (features)
             {
+            case TiRHI::Adapter::Features::DrawIndirect:
+                return L"DrawIndirect"sv;
             case TiRHI::Adapter::Features::RayQuery:
                 return L"RayQuery"sv;
             case TiRHI::Adapter::Features::RayTracingPipeline:
@@ -160,8 +166,7 @@ namespace TiRHI
         template<Features F>
         bool supportFeatures() const
         {
-            return std::find(m_features.begin(), m_features.end(), F)
-                != m_features.end();
+            return std::find(m_features.begin(), m_features.end(), F) != m_features.end();
         }
 
         auto operator<=>(const Adapter& other) const = default;
