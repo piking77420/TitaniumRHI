@@ -351,6 +351,18 @@ namespace TiRHI::Vulkan
                                              firstInstance);
     }
 
+    void CommandList::drawIndirect(Buffer& buffer, uint64_t offset, uint32_t drawCount, uint32_t stride)
+    {
+        assert(buffer.getState() == ResourceState::IndirectArgument);
+        assert((buffer.getUsage() & TiRHI::BufferUsage::Indirect) != TiRHI::BufferUsage::None);
+
+        if (!buffer) [[unlikely]]
+            return;
+
+        getDevice().getVolkTable().vkCmdDrawIndirect(getcurrentFrameCmb(), buffer.getVkBufferFrame(),
+                                                     static_cast<vk::DeviceSize>(offset), drawCount, stride);
+    }
+
     void CommandList::drawIndexed(uint32_t indexCount, uint32_t instanceCount, uint32_t firstIndex,
                                   int32_t vertexOffset, uint32_t firstInstance)
     {
@@ -360,12 +372,13 @@ namespace TiRHI::Vulkan
     void CommandList::drawIndexedIndirect(Buffer& buffer, uint64_t offset, uint32_t drawCount, uint32_t stride)
     {
         assert(buffer.getState() == ResourceState::IndirectArgument);
+        assert((buffer.getUsage() & TiRHI::BufferUsage::Indirect) != TiRHI::BufferUsage::None);
 
         if (!buffer) [[unlikely]]
             return;
 
-        getcurrentFrameCmb().drawIndexedIndirect(buffer.getVkBufferFrame(), static_cast<vk::DeviceSize>(offset),
-                                                 drawCount, stride);
+        getDevice().getVolkTable().vkCmdDrawIndexedIndirect(getcurrentFrameCmb(), buffer.getVkBufferFrame(),
+                                                            static_cast<vk::DeviceSize>(offset), drawCount, stride);
     }
 
     void CommandList::pushConstant(void* data, uint32_t size)
@@ -524,65 +537,44 @@ namespace TiRHI::Vulkan
 
     void CommandList::markResourceFrame(uint64_t submisionValue)
     {
-        for (auto& res : m_trackedResources)
-        {
-            std::visit(
-                [&submisionValue](auto&& re)
-                {
-                    if constexpr (std::is_same_v<std::remove_reference_t<decltype(re)>, Private::StagingBuffer>)
-                    {
-                        re.setLastFrameUsed(submisionValue);
-                    }
-                    else if constexpr (std::is_same_v<std::remove_reference_t<decltype(re)>,
-                                                      std::pair<Buffer*, uint32_t>> ||
-                                       std::is_same_v<std::remove_reference_t<decltype(re)>,
-                                                      std::pair<DescriptorSet*, uint32_t>>)
-                    {
-                        auto& resourceAndFrameIndex = re;
-                        if (resourceAndFrameIndex.first)
-                            resourceAndFrameIndex.first->setLastFrameUsed(submisionValue, resourceAndFrameIndex.second);
-                    }
-                    else
-                    {
-                        if (re)
-                            re->setLastFrameUsed(submisionValue);
-                    }
-                },
-                res);
-        }
-
         m_trackedResources.clear();
         m_lastSubmitedFrames[getRHI().getCurrentFrame()] = submisionValue;
     }
 
     void CommandList::trackResource(Texture& texture)
     {
+        texture.setLastFrameUsed(m_lastSubmitedFrames[getRHI().getCurrentFrame()]);
         m_trackedResources.emplace_back(&texture);
     }
 
     void CommandList::trackResource(Sampler& sampler)
     {
+        sampler.setLastFrameUsed(m_lastSubmitedFrames[getRHI().getCurrentFrame()]);
         m_trackedResources.emplace_back(&sampler);
     }
 
     void CommandList::trackResource(Buffer& buffer)
     {
+        buffer.setLastFrameUsed(m_lastSubmitedFrames[getRHI().getCurrentFrame()], buffer.getFrameAllocationIndex());
         m_trackedResources.emplace_back(std::in_place_type<std::pair<Buffer*, uint32_t>>, &buffer,
                                         buffer.getFrameAllocationIndex());
     }
 
     void CommandList::trackResource(GraphicPipeline& graphicPipeline)
     {
+        graphicPipeline.setLastFrameUsed(m_lastSubmitedFrames[getRHI().getCurrentFrame()]);
         m_trackedResources.emplace_back(&graphicPipeline);
     }
 
     void CommandList::trackResource(RenderTargets& renderTargets)
     {
+        renderTargets.setLastFrameUsed(m_lastSubmitedFrames[getRHI().getCurrentFrame()]);
         m_trackedResources.emplace_back(&renderTargets);
     }
 
     void CommandList::trackResource(DescriptorSet& descriptorSet)
     {
+        descriptorSet.setLastFrameUsed(m_lastSubmitedFrames[getRHI().getCurrentFrame()], getRHI().getCurrentFrame());
         m_trackedResources.emplace_back(std::in_place_type<std::pair<DescriptorSet*, uint32_t>>, &descriptorSet,
                                         getRHI().getCurrentFrame());
     }
