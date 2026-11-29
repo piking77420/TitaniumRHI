@@ -25,8 +25,8 @@ namespace TiRHI::DirectX12
         DescriptorSet(const DescriptorSet&) = delete;
         DescriptorSet& operator=(const DescriptorSet&) = delete;
 
-        DescriptorSet(DescriptorSet&& other) noexcept;
-        DescriptorSet& operator=(DescriptorSet&& other) noexcept;
+        DescriptorSet(DescriptorSet&& other) noexcept = default;
+        DescriptorSet& operator=(DescriptorSet&& other) noexcept = default;
 
         DescriptorSet(Device& device)
             : BaseDescriptorSet(device)

@@ -9,6 +9,7 @@ target_sources(
         Private/DescriptorHandle.hpp
         Private/DescriptorManager.cpp
         Private/DescriptorManager.hpp
+        Private/IndirectSignature.hpp
         Private/RhiToDirectX12.cpp
         Private/RhiToDirectX12.hpp
         Private/StaginBuffer.cpp

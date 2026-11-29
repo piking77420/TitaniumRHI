@@ -22,8 +22,8 @@ namespace TiRHI::DirectX12
     class GraphicPipeline;
     class DescriptorSet;
 
-    using TrackedResource = std::variant<Texture*, Sampler*, std::pair<Buffer*, uint32_t>,
-                                         GraphicPipeline*, Private::StagingBuffer>;
+    using TrackedResource =
+        std::variant<Texture*, Sampler*, std::pair<Buffer*, uint32_t>, GraphicPipeline*, Private::StagingBuffer>;
 
     class CommandList : public BaseCommandList<CommandList, Device, RenderTargets, RenderPassDescriptor,
                                                GraphicPipeline, DescriptorSet>
@@ -68,16 +68,18 @@ namespace TiRHI::DirectX12
 
         void draw(uint32_t vertexCount, uint32_t instanceCount, uint32_t firstVertex, uint32_t firstInstance);
 
+        void drawIndirect(Buffer& buffer, uint64_t offset, uint32_t drawCount);
+
         void drawIndexed(uint32_t indexCount, uint32_t instanceCount, uint32_t firstIndex, int32_t vertexOffset,
                          uint32_t firstInstance);
 
+        void drawIndexedIndirect(Buffer& buffer, uint64_t offset, uint32_t drawCount);
+
         void pushConstant(void* data, size_t size);
 
-        void upload2d(Texture& texture, std::span<const std::byte> data,
-                      TransitionMode TransitionMode = TransitionMode::Automatic);
+        void upload2d(Texture& texture, std::span<const std::byte> data);
 
-        void uploadBuffer(Buffer& buffer, uint64_t offset, std::span<const std::byte> data,
-                          TransitionMode TransitionMode = TransitionMode::Automatic);
+        void uploadBuffer(Buffer& buffer, uint64_t offset, std::span<const std::byte> data);
 
         ID3D12GraphicsCommandList1* getCommandListNative()
         {

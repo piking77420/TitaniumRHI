@@ -351,10 +351,38 @@ namespace TiRHI::Vulkan
                                              firstInstance);
     }
 
+    void CommandList::drawIndirect(Buffer& buffer, uint64_t offset, uint32_t drawCount)
+    {
+        assert(buffer.getState() == ResourceState::IndirectArgument);
+        assert((buffer.getUsage() & TiRHI::BufferUsage::Indirect) != TiRHI::BufferUsage::None);
+
+        if (!buffer) [[unlikely]]
+            return;
+
+        getDevice().getVolkTable().vkCmdDrawIndirect(getcurrentFrameCmb(), buffer.getVkBufferFrame(),
+                                                     static_cast<vk::DeviceSize>(offset), drawCount,
+                                                     sizeof(DrawIndirectCommand));
+        trackResource(buffer);
+    }
+
     void CommandList::drawIndexed(uint32_t indexCount, uint32_t instanceCount, uint32_t firstIndex,
                                   int32_t vertexOffset, uint32_t firstInstance)
     {
         getcurrentFrameCmb().drawIndexed(indexCount, instanceCount, firstIndex, vertexOffset, firstInstance);
+    }
+
+    void CommandList::drawIndexedIndirect(Buffer& buffer, uint64_t offset, uint32_t drawCount)
+    {
+        assert(buffer.getState() == ResourceState::IndirectArgument);
+        assert((buffer.getUsage() & TiRHI::BufferUsage::Indirect) != TiRHI::BufferUsage::None);
+
+        if (!buffer) [[unlikely]]
+            return;
+
+        getDevice().getVolkTable().vkCmdDrawIndexedIndirect(getcurrentFrameCmb(), buffer.getVkBufferFrame(),
+                                                            static_cast<vk::DeviceSize>(offset), drawCount,
+                                                            sizeof(DrawIndexedIndirectCommand));
+        trackResource(buffer);
     }
 
     void CommandList::pushConstant(void* data, uint32_t size)
@@ -379,13 +407,10 @@ namespace TiRHI::Vulkan
         }
     }
 
-    void CommandList::upload2d(Texture& texture, std::span<const std::byte> data, TransitionMode transitionMode)
+    void CommandList::upload2d(Texture& texture, std::span<const std::byte> data)
     {
         if (!texture) [[unlikely]]
             return;
-
-        if (transitionMode == TransitionMode::Automatic)
-            transitionResource(texture, ResourceState::CopyDestination);
 
         assert(texture.getState() == ResourceState::CopyDestination);
         std::array<vk::BufferImageCopy, 1> bufferImageCopy{};
@@ -406,8 +431,8 @@ namespace TiRHI::Vulkan
         if (vktexture == VK_NULL_HANDLE) [[unlikely]]
             return;
 
-        // TODO set m_submissionValue for texture
-        Vulkan::Private::StagingBuffer stagingBuffer(getDevice(), data.size_bytes());
+        Vulkan::Private::StagingBuffer stagingBuffer(getDevice(), data.size_bytes(),
+                                                     std::string(texture.getName()) + " Staging buffer");
 
         if (stagingBuffer.getBuffer() == VK_NULL_HANDLE) [[unlikely]]
             return;
@@ -424,8 +449,7 @@ namespace TiRHI::Vulkan
         trackResource(texture);
     }
 
-    void CommandList::uploadBuffer(Buffer& buffer, uint64_t offset, std::span<const std::byte> data,
-                                   TransitionMode transitionMode)
+    void CommandList::uploadBuffer(Buffer& buffer, uint64_t offset, std::span<const std::byte> data)
     {
         if (!buffer) [[unlikely]]
             return;
@@ -433,15 +457,13 @@ namespace TiRHI::Vulkan
         if (data.empty())
             return;
 
-        if (transitionMode == TransitionMode::Automatic)
-            transitionResource(buffer, ResourceState::CopyDestination);
-
         assert(buffer.getState() == ResourceState::CopyDestination);
 
         assert(offset <= buffer.getSize());
         assert(data.size_bytes() <= buffer.getSize() - offset);
 
-        Vulkan::Private::StagingBuffer stagingBuffer(getDevice(), data.size_bytes());
+        Vulkan::Private::StagingBuffer stagingBuffer(getDevice(), data.size_bytes(),
+                                                     std::string(buffer.getName()) + " Staging buffer");
 
         if (stagingBuffer.getBuffer() == VK_NULL_HANDLE) [[unlikely]]
             return;
@@ -520,31 +542,34 @@ namespace TiRHI::Vulkan
 
     void CommandList::markResourceFrame(uint64_t submisionValue)
     {
-        for (auto& res : m_trackedResources)
+        for (TrackedResource& resource : m_trackedResources)
         {
             std::visit(
-                [&submisionValue](auto&& re)
+                [submisionValue](auto& tracked)
                 {
-                    if constexpr (std::is_same_v<std::remove_reference_t<decltype(re)>, Private::StagingBuffer>)
+                    using T = std::decay_t<decltype(tracked)>;
+                    if constexpr (std::is_same_v<T, Texture*> || std::is_same_v<T, Sampler*> ||
+                                  std::is_same_v<T, GraphicPipeline*> || std::is_same_v<T, RenderTargets*>)
                     {
-                        re.setLastFrameUsed(submisionValue);
+                        if (tracked)
+                            tracked->setLastFrameUsed(submisionValue);
                     }
-                    else if constexpr (std::is_same_v<std::remove_reference_t<decltype(re)>,
-                                                      std::pair<Buffer*, uint32_t>> ||
-                                       std::is_same_v<std::remove_reference_t<decltype(re)>,
-                                                      std::pair<DescriptorSet*, uint32_t>>)
+                    else if constexpr (std::is_same_v<T, std::pair<Buffer*, uint32_t>>)
                     {
-                        auto& resourceAndFrameIndex = re;
-                        if (resourceAndFrameIndex.first)
-                            resourceAndFrameIndex.first->setLastFrameUsed(submisionValue, resourceAndFrameIndex.second);
+                        if (tracked.first)
+                            tracked.first->setLastFrameUsed(submisionValue, tracked.second);
                     }
-                    else
+                    else if constexpr (std::is_same_v<T, std::pair<DescriptorSet*, uint32_t>>)
                     {
-                        if (re)
-                            re->setLastFrameUsed(submisionValue);
+                        if (tracked.first)
+                            tracked.first->setLastFrameUsed(submisionValue, tracked.second);
+                    }
+                    else if constexpr (std::is_same_v<T, Private::StagingBuffer>)
+                    {
+                        tracked.setLastFrameUsed(submisionValue);
                     }
                 },
-                res);
+                resource);
         }
 
         m_trackedResources.clear();

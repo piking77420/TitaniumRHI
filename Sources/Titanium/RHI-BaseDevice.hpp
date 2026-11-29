@@ -15,7 +15,7 @@ namespace TiRHI
     class Adapter;
 
     template<typename T, typename TRHI, typename TAcquireFrame, typename TCommandList>
-    class BaseDevice 
+    class BaseDevice
     {
     public:
         BaseDevice() = delete;
@@ -33,7 +33,7 @@ namespace TiRHI
             return m_rhi;
         }
 
-        const TRHI& getRHI() const 
+        const TRHI& getRHI() const
         {
             return m_rhi;
         }
@@ -54,7 +54,7 @@ namespace TiRHI
             return static_cast<T&>(*this);
         }
 
-         T& setName(const std::wstring& newName)
+        T& setName(const std::wstring& newName)
         {
             if (!newName.empty())
             {
@@ -62,7 +62,6 @@ namespace TiRHI
             }
             return reinterpret_cast<T&>(*this);
         }
-
 
         struct SubmitPresentDesc
         {
@@ -80,7 +79,7 @@ namespace TiRHI
             return m_featuresEnable;
         }
 
-        T& getFeaturesEnable(const std::span<const Adapter::Features>& features)
+        T& setFeaturesEnable(const std::span<const Adapter::Features>& features)
         {
             m_featuresEnable.insert(m_featuresEnable.end(), features.begin(), features.end());
             return reinterpret_cast<T&>(*this);

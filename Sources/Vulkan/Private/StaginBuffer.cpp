@@ -18,7 +18,7 @@ namespace TiRHI::Vulkan::Private
     {
     }
 
-    StagingBuffer::StagingBuffer(Device& device, uint64_t size)
+    StagingBuffer::StagingBuffer(Device& device, uint64_t size, std::string name)
         : m_deferredDeletionQueue(Device::Private::getDeferredDeletionQueue(device))
         , m_allocator(Device::Private::getAllocator(device))
         , m_size(size)
@@ -45,6 +45,13 @@ namespace TiRHI::Vulkan::Private
             m_size = 0;
             return;
         }
+
+        vk::DebugUtilsObjectNameInfoEXT nameInfo{};
+        nameInfo.objectType = vk::ObjectType::eBuffer;
+        nameInfo.objectHandle = reinterpret_cast<uint64_t>(static_cast<VkBuffer>(buffer));
+        nameInfo.pObjectName = name.data();
+
+        device.getNativeDevice().setDebugUtilsObjectNameEXT(nameInfo);
     }
 
     std::byte* StagingBuffer::mapData() noexcept
@@ -86,8 +93,8 @@ namespace TiRHI::Vulkan::Private
         if (buffer && allocation)
         {
             const uint64_t retireValue = getLastFrameUsed();
-            m_deferredDeletionQueue.retire(
-                retireValue, [allocator = m_allocator, cBuffer = std::move(buffer), cAllocation = std::move(allocation)]()
+            m_deferredDeletionQueue.retire(retireValue, [allocator = m_allocator, cBuffer = std::move(buffer),
+                                                         cAllocation = std::move(allocation)]()
                                            { vmaDestroyBuffer(allocator, cBuffer, cAllocation); });
             buffer = VK_NULL_HANDLE;
             allocation = VK_NULL_HANDLE;

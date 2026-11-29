@@ -18,7 +18,8 @@
 
 namespace TiRHI::Vulkan
 {
-    std::vector<const char*> getDeviceVkExtensionName(const std::span<const Adapter::Features>& features)
+    std::vector<const char*> getDeviceVkExtensionName(const std::span<const Adapter::Features>& features,
+                                                      vk::PhysicalDeviceFeatures& vkPhysicalDeviceFetures)
     {
         std::vector<const char*> out;
 
@@ -34,6 +35,11 @@ namespace TiRHI::Vulkan
         {
             switch (feature)
             {
+            case Adapter::Features::DrawIndirect:
+                addUnique(VK_KHR_DRAW_INDIRECT_COUNT_EXTENSION_NAME);
+                vkPhysicalDeviceFetures.multiDrawIndirect = true;
+                vkPhysicalDeviceFetures.drawIndirectFirstInstance = true;
+                break;
             case Adapter::Features::RayQuery:
                 addUnique(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
                 addUnique(VK_KHR_RAY_QUERY_EXTENSION_NAME);
@@ -49,6 +55,9 @@ namespace TiRHI::Vulkan
             case Adapter::Features::MeshShader:
                 addUnique(VK_EXT_MESH_SHADER_EXTENSION_NAME);
                 break;
+            default:
+                RHI_LOG_FATAL(L"Unkow features", RhiApi::Vulkan);
+                break;
             }
         }
 
@@ -60,8 +69,7 @@ namespace TiRHI::Vulkan
     {
     }
 
-    bool Device::build(Surface& surface, const std::span<const Adapter>& adapters,
-                       std::optional<size_t> index)
+    bool Device::build(Surface& surface, const std::span<const Adapter>& adapters, std::optional<size_t> index)
     {
         onBuild(adapters, index);
         const std::vector<vk::PhysicalDevice> nativePhysicalDevice =
@@ -261,7 +269,8 @@ namespace TiRHI::Vulkan
             queueCreateInfo[i].pQueuePriorities = queuePriority.data();
         }
 
-        std::vector<const char*> getDeviceExtensionName = getDeviceVkExtensionName(featuresToEnable);
+        vk::PhysicalDeviceFeatures enabledFeatures{};
+        std::vector<const char*> getDeviceExtensionName = getDeviceVkExtensionName(featuresToEnable, enabledFeatures);
 
         vk::PhysicalDeviceTimelineSemaphoreFeatures enabledTimeline{};
         enabledTimeline.setTimelineSemaphore(vk::True);
@@ -271,7 +280,7 @@ namespace TiRHI::Vulkan
         deviceCreateInfo.pNext = &enabledTimeline;
         deviceCreateInfo.pQueueCreateInfos = queueCreateInfo.data();
         deviceCreateInfo.queueCreateInfoCount = static_cast<uint32_t>(queueCreateInfo.size());
-        deviceCreateInfo.pEnabledFeatures = nullptr;
+        deviceCreateInfo.pEnabledFeatures = &enabledFeatures;
 
         deviceCreateInfo.enabledExtensionCount = static_cast<uint32_t>(getDeviceExtensionName.size());
         deviceCreateInfo.ppEnabledExtensionNames = getDeviceExtensionName.data();
@@ -365,7 +374,7 @@ namespace TiRHI::Vulkan
         vk::Device vkDevice = getNativeDevice();
 
         m_commandPool = vkDevice.createCommandPoolUnique(vkCommandPoolCreateInfo);
-        
+
         return m_commandPool.get();
     }
 

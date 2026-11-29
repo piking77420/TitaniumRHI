@@ -70,8 +70,8 @@ namespace TiRHI::DirectX12
         }
         else
         {
-            const LPCWSTR name = getName().empty() ? L"" : getNameW().c_str();
-            m_commandList->SetName(name);
+            const std::wstring name = getNameW();
+            m_commandList->SetName(name.c_str());
             RHI_LOG_INFO(std::format(L"Create Command List success.\nName : {}, Handle : {}", name,
                                      reinterpret_cast<void*>(m_commandList.Get())),
                          RhiApi::DirectX12);
@@ -478,6 +478,7 @@ namespace TiRHI::DirectX12
         view.StrideInBytes = stridesPerBinding[bindingIndex];
 
         m_commandList->IASetVertexBuffers(bindingIndex, 1, &view);
+        trackResource(buffer);
     }
 
     void CommandList::bindIndexBuffer(Buffer& buffer, uint64_t offset, IndexType format)
@@ -496,6 +497,7 @@ namespace TiRHI::DirectX12
         view.Format = DirectX12::Private::toDirectX12(format);
 
         m_commandList->IASetIndexBuffer(&view);
+        trackResource(buffer);
     }
 
     void CommandList::draw(uint32_t vertexCount, uint32_t instanceCount, uint32_t firstVertex, uint32_t firstInstance)
@@ -503,10 +505,31 @@ namespace TiRHI::DirectX12
         m_commandList->DrawInstanced(vertexCount, instanceCount, firstVertex, firstInstance);
     }
 
+    void CommandList::drawIndirect(Buffer& buffer, uint64_t offset, uint32_t drawCount)
+    {
+        ID3D12CommandSignature* signature = Device::Private::getDrawIndirectSignatures(getDevice()).drawSignature.Get();
+        if (!signature)
+            return;
+        if (drawCount == 0)
+            return;
+        m_commandList->ExecuteIndirect(signature, drawCount, buffer.getNativeBufferFrame(), 0ull, nullptr, 0ull);
+    }
+
     void CommandList::drawIndexed(uint32_t indexCount, uint32_t instanceCount, uint32_t firstIndex,
                                   int32_t vertexOffset, uint32_t firstInstance)
     {
         m_commandList->DrawIndexedInstanced(indexCount, instanceCount, firstIndex, vertexOffset, firstInstance);
+    }
+
+    void CommandList::drawIndexedIndirect(Buffer& buffer, uint64_t offset, uint32_t drawCount)
+    {
+        ID3D12CommandSignature* signature =
+            Device::Private::getDrawIndirectSignatures(getDevice()).drawIndexedSignature.Get();
+        if (!signature)
+            return;
+        if (drawCount == 0)
+            return;
+        m_commandList->ExecuteIndirect(signature, drawCount, buffer.getNativeBufferFrame(), 0ull, nullptr, 0ull);
     }
 
     void CommandList::pushConstant(void* data, size_t size)
@@ -532,13 +555,10 @@ namespace TiRHI::DirectX12
         }
     }
 
-    void CommandList::upload2d(Texture& texture, std::span<const std::byte> data, TransitionMode transitionMode)
+    void CommandList::upload2d(Texture& texture, std::span<const std::byte> data)
     {
         if (!m_commandList || !texture || data.empty())
             return;
-
-        if (transitionMode == TransitionMode::Automatic)
-            transitionResource(texture, ResourceState::CopyDestination);
 
         assert(texture.getState() == ResourceState::CopyDestination);
 
@@ -598,14 +618,10 @@ namespace TiRHI::DirectX12
         trackResource(std::move(staging));
     }
 
-    void CommandList::uploadBuffer(Buffer& buffer, uint64_t offset, std::span<const std::byte> data,
-                                   TransitionMode transitionMode)
+    void CommandList::uploadBuffer(Buffer& buffer, uint64_t offset, std::span<const std::byte> data)
     {
         if (!m_commandList || !buffer || data.empty())
             return;
-
-        if (transitionMode == TransitionMode::Automatic)
-            transitionResource(buffer, ResourceState::CopyDestination);
 
         ID3D12Device* nativeDevice = getDevice().getNativeDevice().Get();
 

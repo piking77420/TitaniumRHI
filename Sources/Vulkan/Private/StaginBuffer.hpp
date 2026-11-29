@@ -67,7 +67,7 @@ namespace TiRHI::Vulkan::Private
         StagingBuffer(StagingBuffer&& other) noexcept;
         StagingBuffer& operator=(StagingBuffer&& other) noexcept = delete;
 
-        StagingBuffer(Device& device, uint64_t size);
+        StagingBuffer(Device& device, uint64_t size, std::string name);
 
         vk::Buffer getBuffer() const noexcept
         {
