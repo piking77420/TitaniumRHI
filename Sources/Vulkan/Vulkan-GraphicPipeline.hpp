@@ -12,7 +12,7 @@ namespace TiRHI::Vulkan
     class Device;
     class RenderPassDescriptor;
 
-    class GraphicPipeline : public BaseGraphicPipiline<GraphicPipeline, Device, DescriptorSet, RenderPassDescriptor>,
+    class GraphicPipeline : public BaseGraphicPipeline<GraphicPipeline, Device, DescriptorSet, RenderPassDescriptor>,
                             public TiRHI::Private::FrameTracked<GraphicPipeline>
     {
     public:
@@ -26,7 +26,7 @@ namespace TiRHI::Vulkan
         GraphicPipeline& operator=(GraphicPipeline&&) noexcept;
 
         GraphicPipeline(Device& device)
-            : BaseGraphicPipiline(device)
+            : BaseGraphicPipeline(device)
         {
         }
 

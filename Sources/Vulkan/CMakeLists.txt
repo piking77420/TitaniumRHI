@@ -21,6 +21,8 @@ target_sources(
         Vulkan-Buffer.hpp
         Vulkan-CommandList.cpp
         Vulkan-CommandList.hpp
+        Vulkan-ComputePipeline.cpp
+        Vulkan-ComputePipeline.hpp
         Vulkan-DescriptorSet.cpp
         Vulkan-DescriptorSet.hpp
         Vulkan-Device.cpp

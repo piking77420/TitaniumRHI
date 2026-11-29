@@ -149,14 +149,26 @@ namespace TiRHI::DirectX12
         return m_allocatedBuffers.size() >= (index + 1) ? m_allocatedBuffers[index].allocation->GetResource() : nullptr;
     }
 
-    const TiRHI::DirectX12::Private::DescriptorHandle* Buffer::getDescriptorHandleFrame() const
+    const TiRHI::DirectX12::Private::DescriptorHandle* Buffer::getSRVHandleFrame() const
     {
         const size_t index = getCurrentAllocatedFrameIndex();
 
-        if (index >= m_constantBufferViews.size())
+        if (index >= m_srvHandle.size())
             return nullptr;
 
-        const auto& descriptor = m_constantBufferViews[index];
+        const auto& descriptor = m_srvHandle[index];
+
+        return descriptor ? &descriptor.value() : nullptr;
+    }
+
+    const TiRHI::DirectX12::Private::DescriptorHandle* Buffer::getUAVHandleFrame() const
+    {
+        const size_t index = getCurrentAllocatedFrameIndex();
+
+        if (index >= m_uavHandle.size())
+            return nullptr;
+
+        const auto& descriptor = m_uavHandle[index];
 
         return descriptor ? &descriptor.value() : nullptr;
     }
@@ -185,8 +197,8 @@ namespace TiRHI::DirectX12
         for (AllocatedBuffer& allocatedBuffer : m_allocatedBuffers)
         {
             m_deferredDeletionQueue.retire(allocatedBuffer.getLastFrameUsed(),
-                                         [allocation = std::move(allocatedBuffer.allocation)]() mutable
-                                         { allocation.Reset(); });
+                                           [allocation = std::move(allocatedBuffer.allocation)]() mutable
+                                           { allocation.Reset(); });
         }
     }
 
@@ -198,7 +210,7 @@ namespace TiRHI::DirectX12
 
     bool Buffer::createHandle()
     {
-        m_constantBufferViews.reserve(m_allocatedBuffers.size());
+        m_srvHandle.reserve(m_allocatedBuffers.size());
 
         for (size_t i = 0; i < m_allocatedBuffers.size(); i++)
         {
@@ -206,9 +218,10 @@ namespace TiRHI::DirectX12
             if (!alloc.allocation)
                 return false;
 
-            if ((getUsage() & BufferUsage::Constant) != BufferUsage::None)
+            if (((getUsage() & BufferUsage::Constant) != BufferUsage::None) ||
+                (getUsage() & BufferUsage::Raw) != BufferUsage::None)
             {
-                auto& handle = m_constantBufferViews.emplace_back(
+                auto& handle = m_srvHandle.emplace_back(
                     Device::Private::getDescriptorAllocatorCbvSrvUav(getDevice()).create(getDevice()));
                 if (!handle)
                     return false;
@@ -217,6 +230,28 @@ namespace TiRHI::DirectX12
                 desc.BufferLocation = alloc.allocation->GetResource()->GetGPUVirtualAddress();
                 desc.SizeInBytes = getSize();
                 getDevice().getNativeDevice()->CreateConstantBufferView(&desc, handle->cpuHandle);
+            }
+
+            if ((getUsage() & BufferUsage::Raw) != BufferUsage::None)
+            {
+                assert(getSize() % 4 == 0);
+
+                auto& handle = m_uavHandle.emplace_back(
+                    Device::Private::getDescriptorAllocatorCbvSrvUav(getDevice()).create(getDevice()));
+                if (!handle)
+                    return false;
+
+                D3D12_UNORDERED_ACCESS_VIEW_DESC desc{};
+                desc.Format = DXGI_FORMAT_R32_TYPELESS;
+                desc.ViewDimension = D3D12_UAV_DIMENSION_BUFFER;
+                desc.Buffer.FirstElement = 0;
+                desc.Buffer.NumElements = static_cast<UINT>(getSize() / 4);
+                desc.Buffer.StructureByteStride = 0;
+                desc.Buffer.CounterOffsetInBytes = 0;
+                desc.Buffer.Flags = D3D12_BUFFER_UAV_FLAG_RAW;
+
+                getDevice().getNativeDevice()->CreateUnorderedAccessView(alloc.allocation->GetResource(), nullptr,
+                                                                         &desc, handle->cpuHandle);
             }
         }
         return true;

@@ -205,6 +205,17 @@ namespace TiRHI::Vulkan
         m_deferredDeletionQueue.collect(completed);
     }
 
+    bool Device::isSupportingCompute() const
+    {
+        for (const auto& queueProperties : m_queueProperties.getQueuProperties())
+        {
+            if (queueProperties.compute)
+                return true;
+        }
+
+        return false;
+    }
+
     bool Device::checkExtensionToEnableValid(const Adapter& adapter, std::vector<Adapter::Features>& finalFeatures)
     {
         const std::span<const Adapter::Features> requested = getFeaturesEnable();

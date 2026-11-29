@@ -22,7 +22,8 @@ namespace TiRHI::DirectX12
                 getLastFrameUsed(),
                 [device = &getDevice(), image = std::move(m_image), alloc = std::move(m_allocation),
                  renderTargetView = std::exchange(m_renderTargetView, std::nullopt),
-                 shaderRenderView = std::exchange(m_shaderRenderView, std::nullopt)]() mutable
+                 shaderRenderView = std::exchange(m_shaderRenderView, std::nullopt),
+                 unorderedAccessView = std::exchange(m_unorderedAccessView, std::nullopt)]() mutable
                 {
                     if (renderTargetView)
                     {
@@ -32,6 +33,11 @@ namespace TiRHI::DirectX12
                     if (shaderRenderView)
                     {
                         Device::Private::getDescriptorAllocatorCbvSrvUav(*device).release(*shaderRenderView);
+                    }
+
+                    if (unorderedAccessView)
+                    {
+                        Device::Private::getDescriptorAllocatorCbvSrvUav(*device).release(*unorderedAccessView);
                     }
 
                     if (alloc)
@@ -177,6 +183,29 @@ namespace TiRHI::DirectX12
                 desc.Texture2D.ResourceMinLODClamp = 0.0f;
 
                 nativeDevice->CreateShaderResourceView(m_image.Get(), &desc, m_shaderRenderView->cpuHandle);
+            }
+            else
+            {
+                isOk = false;
+            }
+        }
+
+        if ((getFlags() & TextureFlags::UnorderedAccess) != TextureFlags::None)
+        {
+            m_unorderedAccessView = Device::Private::getDescriptorAllocatorCbvSrvUav(device).create(device);
+
+            if (m_unorderedAccessView)
+            {
+                D3D12_UNORDERED_ACCESS_VIEW_DESC desc{};
+
+                // Must be a UAV-compatible format; no depth or sRGB format.
+                desc.Format = DirectX12::Private::toDirectX12(getFormat());
+                desc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
+                desc.Texture2D.MipSlice = 0;
+                desc.Texture2D.PlaneSlice = 0;
+
+                nativeDevice->CreateUnorderedAccessView(m_image.Get(), nullptr, &desc,
+                                                        m_unorderedAccessView->cpuHandle);
             }
             else
             {

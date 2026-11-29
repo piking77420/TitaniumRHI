@@ -17,13 +17,15 @@ namespace TiRHI::Vulkan
     class Device;
     class RenderPassDescriptor;
     class GraphicPipeline;
+    class ComputePipeline;
     class DescriptorSet;
     class Sampler;
-    using TrackedResource = std::variant<Texture*, Sampler*, std::pair<Buffer*, uint32_t>, RenderTargets*,
-                                         GraphicPipeline*, std::pair<DescriptorSet*, uint32_t>, Private::StagingBuffer>;
+    using TrackedResource =
+        std::variant<Texture*, Sampler*, std::pair<Buffer*, uint32_t>, RenderTargets*, GraphicPipeline*,
+                     ComputePipeline*, std::pair<DescriptorSet*, uint32_t>, Private::StagingBuffer>;
 
     class CommandList : public BaseCommandList<CommandList, Device, Vulkan::RenderTargets, Vulkan::RenderPassDescriptor,
-                                               Vulkan::GraphicPipeline, DescriptorSet>
+                                               Vulkan::GraphicPipeline, Vulkan::ComputePipeline, DescriptorSet>
     {
     public:
         static constexpr TiRHI::RhiApi Api = RhiApi::Vulkan;
@@ -61,6 +63,8 @@ namespace TiRHI::Vulkan
 
         void bindPipeline(GraphicPipeline& graphicPipeline);
 
+        void bindPipeline(ComputePipeline& computePipeline);
+
         void bindDescriptorSet(DescriptorSet& descriptorSet, uint32_t set);
 
         void bindVertexBuffer(uint32_t bindingIndex, uint64_t offset, Buffer& buffer);
@@ -75,6 +79,8 @@ namespace TiRHI::Vulkan
                          uint32_t firstInstance);
 
         void drawIndexedIndirect(Buffer& buffer, uint64_t offset, uint32_t drawCount);
+
+        void dispatchImpl(uint32_t x, uint32_t y, uint32_t z);
 
         void pushConstant(void* data, uint32_t size);
 
@@ -109,6 +115,8 @@ namespace TiRHI::Vulkan
         void trackResource(Buffer& buffer);
 
         void trackResource(GraphicPipeline& graphicPipeline);
+
+        void trackResource(ComputePipeline& computePipeline);
 
         void trackResource(RenderTargets& renderTargets);
 

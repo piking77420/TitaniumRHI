@@ -12,6 +12,11 @@
 
 namespace TiRHI::DirectX12
 {
+    namespace Private
+    {
+        struct D3D12DescriptorRootSignatureLayout;
+    } // namespace Private
+
     class RHI;
     class Device;
     class RenderTargets;
@@ -20,13 +25,14 @@ namespace TiRHI::DirectX12
     class Sampler;
     class RenderPassDescriptor;
     class GraphicPipeline;
+    class ComputePipeline;
     class DescriptorSet;
 
-    using TrackedResource =
-        std::variant<Texture*, Sampler*, std::pair<Buffer*, uint32_t>, GraphicPipeline*, Private::StagingBuffer>;
+    using TrackedResource = std::variant<Texture*, Sampler*, std::pair<Buffer*, uint32_t>, GraphicPipeline*,
+                                         ComputePipeline*, Private::StagingBuffer>;
 
     class CommandList : public BaseCommandList<CommandList, Device, RenderTargets, RenderPassDescriptor,
-                                               GraphicPipeline, DescriptorSet>
+                                               GraphicPipeline, ComputePipeline, DescriptorSet>
     {
     public:
         static constexpr TiRHI::RhiApi Api = RhiApi::DirectX12;
@@ -60,6 +66,8 @@ namespace TiRHI::DirectX12
 
         void bindPipeline(_GraphicPipeline& graphicPipeline);
 
+        void bindPipeline(_ComputePipeline& computePipeline);
+
         void bindDescriptorSet(const DescriptorSet& descriptorSet, uint32_t set);
 
         void bindVertexBuffer(uint32_t bindingIndex, uint64_t offset, Buffer& buffer);
@@ -74,6 +82,8 @@ namespace TiRHI::DirectX12
                          uint32_t firstInstance);
 
         void drawIndexedIndirect(Buffer& buffer, uint64_t offset, uint32_t drawCount);
+
+        void dispatchImpl(uint32_t x, uint32_t y = 1, uint32_t z = 1);
 
         void pushConstant(void* data, size_t size);
 
@@ -123,11 +133,15 @@ namespace TiRHI::DirectX12
 
         void trackResource(GraphicPipeline& graphicPipeline);
 
+        void trackResource(ComputePipeline& computePipeline);
+
         void trackResource(Private::StagingBuffer&& stagingBuffer);
 
         void trackResource(Private::StagingBuffer& stagingBuffer) = delete;
 
         void trackResource(const Private::StagingBuffer& stagingBuffer) = delete;
+
+        const DirectX12::Private::D3D12DescriptorRootSignatureLayout* getRootOfBindedPipeline();
     };
 
 } // namespace TiRHI::DirectX12

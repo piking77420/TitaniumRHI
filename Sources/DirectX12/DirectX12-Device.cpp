@@ -389,6 +389,13 @@ namespace TiRHI::DirectX12
         m_deferredDeletionQueue.collect(completedValue);
     }
 
+    bool Device::isSupportingCompute() const
+    {
+        const auto type = m_graphicsQueue->GetDesc().Type;
+
+        return type == D3D12_COMMAND_LIST_TYPE_DIRECT || type == D3D12_COMMAND_LIST_TYPE_COMPUTE;
+    }
+
     void Device::submitPresent(std::span<const SubmitPresentDesc> submitPresentDesc)
     {
         const UINT64 fenceValue = ++m_synchronization.nextFrameFenceValue;

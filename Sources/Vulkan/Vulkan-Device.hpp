@@ -71,8 +71,7 @@ namespace TiRHI::Vulkan
             }
         };
 
-        bool build(Surface& surface, const std::span<const Adapter>& adapters,
-                   std::optional<size_t> index = {});
+        bool build(Surface& surface, const std::span<const Adapter>& adapters, std::optional<size_t> index = {});
 
         void wait();
 
@@ -89,6 +88,8 @@ namespace TiRHI::Vulkan
         {
             return isValid();
         }
+
+        bool isSupportingCompute() const;
 
         vk::Device getNativeDevice() const noexcept
         {

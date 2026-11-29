@@ -47,7 +47,6 @@ namespace TiRHI
             Sampler* sampler{nullptr};
             auto operator<=>(const SampledTexture&) const = default;
         };
-        // TODO add storage texrture for compute
 
         struct ConstantBuffer : public BaseBinding
         {
@@ -55,7 +54,26 @@ namespace TiRHI
             auto operator<=>(const ConstantBuffer&) const = default;
         };
 
-        using Binding = std::variant<SampledTexture, ConstantBuffer>;
+        struct ReadOnlyBuffer : public BaseBinding
+        {
+            _Buffer* buffer{nullptr};
+            auto operator<=>(const ReadOnlyBuffer&) const = default;
+        };
+
+        struct UnorderedAccessTexture : public BaseBinding
+        {
+            Texture* texture{nullptr};
+            auto operator<=>(const UnorderedAccessTexture&) const = default;
+        };
+
+        struct UnorderedAccessBuffer : public BaseBinding
+        {
+            _Buffer* buffer{nullptr};
+            auto operator<=>(const UnorderedAccessBuffer&) const = default;
+        };
+
+        using Binding =
+            std::variant<SampledTexture, ConstantBuffer, ReadOnlyBuffer, UnorderedAccessTexture, UnorderedAccessBuffer>;
 
         struct BindingsLayout
         {
@@ -180,6 +198,8 @@ namespace TiRHI
         T& bindConstantBuffer(ShaderStageFlags shaderStageFlags, _Buffer* buffer, uint32_t bindingIndex,
                               uint32_t count = 1)
         {
+            assert(buffer && ((buffer->getUsage() & BufferUsage::Constant) != BufferUsage::None));
+
             if (buffer)
             {
                 Binding& binding = m_bindingsLayout.bindings.emplace_back();
@@ -188,6 +208,60 @@ namespace TiRHI
                 constantBuffer.count = count;
                 constantBuffer.shaderStageFlag = shaderStageFlags;
                 constantBuffer.buffer = buffer;
+            }
+
+            return static_cast<T&>(*this);
+        };
+
+        T& bindReadOnlyBuffer(ShaderStageFlags shaderStageFlags, _Buffer* buffer, uint32_t bindingIndex,
+                              uint32_t count = 1)
+        {
+            assert(buffer && ((buffer->getUsage() & BufferUsage::Raw) != BufferUsage::None));
+
+            if (buffer)
+            {
+                Binding& binding = m_bindingsLayout.bindings.emplace_back();
+                ReadOnlyBuffer& readOnlyBuffer = binding.emplace<ReadOnlyBuffer>();
+                readOnlyBuffer.bindingIndex = bindingIndex;
+                readOnlyBuffer.count = count;
+                readOnlyBuffer.shaderStageFlag = shaderStageFlags;
+                readOnlyBuffer.buffer = buffer;
+            }
+
+            return static_cast<T&>(*this);
+        };
+
+        T& bindUnorderAccesBuffer(ShaderStageFlags shaderStageFlags, _Buffer* buffer, uint32_t bindingIndex,
+                                  uint32_t count = 1)
+        {
+            assert(buffer && ((buffer->getUsage() & BufferUsage::UnorderedAccess) != BufferUsage::None));
+
+            if (buffer)
+            {
+                Binding& binding = m_bindingsLayout.bindings.emplace_back();
+                UnorderedAccessBuffer& constantBuffer = binding.emplace<UnorderedAccessBuffer>();
+                constantBuffer.bindingIndex = bindingIndex;
+                constantBuffer.count = count;
+                constantBuffer.shaderStageFlag = shaderStageFlags;
+                constantBuffer.buffer = buffer;
+            }
+
+            return static_cast<T&>(*this);
+        };
+
+        T& bindUnorderAccesTexture(ShaderStageFlags shaderStageFlags, Texture* texture, uint32_t bindingIndex,
+                                   uint32_t count = 1)
+        {
+            assert(texture && ((texture->getFlags() & TextureFlags::UnorderedAccess) != TextureFlags::None));
+
+            if (texture)
+            {
+                Binding& binding = m_bindingsLayout.bindings.emplace_back();
+                UnorderedAccessTexture& unorderedAccessTexture = binding.emplace<UnorderedAccessTexture>();
+                unorderedAccessTexture.bindingIndex = bindingIndex;
+                unorderedAccessTexture.count = count;
+                unorderedAccessTexture.shaderStageFlag = shaderStageFlags;
+                unorderedAccessTexture.texture = texture;
             }
 
             return static_cast<T&>(*this);

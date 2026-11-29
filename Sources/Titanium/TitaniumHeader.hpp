@@ -11,6 +11,7 @@
 #include <Vulkan/Vulkan-RenderTargets.hpp>
 #include <Vulkan/Vulkan-Texture.hpp>
 #include <Vulkan/Vulkan-GraphicPipeline.hpp>
+#include <Vulkan/Vulkan-ComputePipeline.hpp>
 #include <Vulkan/Vulkan-Sampler.hpp>
 #include <Vulkan/Vulkan-Buffer.hpp>
 #include <Vulkan/Vulkan-DescriptorSet.hpp>
@@ -27,6 +28,7 @@ namespace TiRHI
     using RenderTargets = Vulkan::RenderTargets;
     using Texture = Vulkan::Texture;
     using GraphicPipeline = Vulkan::GraphicPipeline;
+    using ComputePipeline = Vulkan::ComputePipeline;
     using Sampler = Vulkan::Sampler;
     using Buffer = Vulkan::Buffer;
     using DescriptorSet = Vulkan::DescriptorSet;
@@ -43,6 +45,7 @@ namespace TiRHI
 #include <DirectX12/DirectX12-RenderTargets.hpp>
 #include <DirectX12/DirectX12-Texture.hpp>
 #include <DirectX12/DirectX12-GraphicPipeline.hpp>
+#include <DirectX12/DirectX12-ComputePipeline.hpp>
 #include <DirectX12/DirectX12-Sampler.hpp>
 #include <DirectX12/DirectX12-Buffer.hpp>
 #include <DirectX12/DirectX12-DescriptorSet.hpp>
@@ -59,6 +62,7 @@ namespace TiRHI
     using RenderTargets = DirectX12::RenderTargets;
     using Texture = DirectX12::Texture;
     using GraphicPipeline = DirectX12::GraphicPipeline;
+    using ComputePipeline = DirectX12::ComputePipeline;
     using Sampler = DirectX12::Sampler;
     using Buffer = DirectX12::Buffer;
     using DescriptorSet = DirectX12::DescriptorSet;
@@ -127,27 +131,26 @@ namespace TiRHI::Contract
 
     // SwapChain
     template<typename T>
-    concept SwapChainContract = requires(T& swapChain, Surface& surface, WindowHandle windowHandle,
-                                         const RenderPassDescriptor&) {
-        { swapChain.build(surface) } -> std::same_as<bool>;
-        { swapChain.acquireNextImage() } -> std::same_as<AcquiredFrame>;
-        { swapChain.recreateSwapChain(surface) } -> std::same_as<bool>;
-        { std::as_const(swapChain).getRenderPassDescriptor() } -> std::same_as<const RenderPassDescriptor&>;
-        { std::as_const(swapChain).getCurrentRenderTargets() } -> std::same_as<const RenderTargets&>;
-        { swapChain.getCurrentRenderTargets() } -> std::same_as<RenderTargets&>;
-        { std::as_const(swapChain.getCurrentSwapChainTexture()) } -> std::same_as<const Texture&>;
-        { swapChain.getCurrentSwapChainTexture() } -> std::same_as<Texture&>;
-    } && std::derived_from<T, Object<T, Device>>;
+    concept SwapChainContract =
+        requires(T& swapChain, Surface& surface, WindowHandle windowHandle, const RenderPassDescriptor&) {
+            { swapChain.build(surface) } -> std::same_as<bool>;
+            { swapChain.acquireNextImage() } -> std::same_as<AcquiredFrame>;
+            { swapChain.recreateSwapChain(surface) } -> std::same_as<bool>;
+            { std::as_const(swapChain).getRenderPassDescriptor() } -> std::same_as<const RenderPassDescriptor&>;
+            { std::as_const(swapChain).getCurrentRenderTargets() } -> std::same_as<const RenderTargets&>;
+            { swapChain.getCurrentRenderTargets() } -> std::same_as<RenderTargets&>;
+            { std::as_const(swapChain.getCurrentSwapChainTexture()) } -> std::same_as<const Texture&>;
+            { swapChain.getCurrentSwapChainTexture() } -> std::same_as<Texture&>;
+        } && std::derived_from<T, Object<T, Device>>;
 
     static_assert(SwapChainContract<SwapChain>);
 
     // CommandList
 
     template<typename T>
-    concept CommandListContract = requires(T& commandList, const Viewport& viewport,
-                                           const Rect2D& rect2D, const BeginRenderPass& beginRenderPass,
-                                           RenderTargets& renderTargets, GraphicPipeline& graphicPipeline,
-                                           void* ptr, uint32_t uint) {
+    concept CommandListContract = requires(T& commandList, const Viewport& viewport, const Rect2D& rect2D,
+                                           const BeginRenderPass& beginRenderPass, RenderTargets& renderTargets,
+                                           GraphicPipeline& graphicPipeline, void* ptr, uint32_t uint) {
         { commandList.build() } -> std::same_as<bool>;
         { commandList.beginRecord() } -> std::same_as<bool>;
         { commandList.endRecord() } -> std::same_as<bool>;
