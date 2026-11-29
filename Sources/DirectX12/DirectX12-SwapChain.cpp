@@ -48,8 +48,8 @@ namespace TiRHI::DirectX12
         m_textures.clear();
 
         // Resize the swapchain.
-        const HRESULT hr =
-            m_swapchain->ResizeBuffers(getImageCount(), getWidth(), getHeight(), DXGI_FORMAT_R8G8B8A8_UNORM, 0);
+        const HRESULT hr = m_swapchain->ResizeBuffers(getImageCount(), getWidth(), getHeight(),
+                                                      DirectX12::Private::toDirectX12(getFormat()), 0);
 
         if (FAILED(hr))
         {
@@ -80,7 +80,7 @@ namespace TiRHI::DirectX12
         const DXGI_SWAP_CHAIN_DESC1 desc{
             .Width = getWidth(),
             .Height = getHeight(),
-            .Format = DirectX12::Private::toDirectX12(getFormat()), // TODO ABSTRACT
+            .Format = DirectX12::Private::toDirectX12(getFormat()),
             .Stereo = false,
             .SampleDesc = {.Count = 1, .Quality = 0},
             .BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT,

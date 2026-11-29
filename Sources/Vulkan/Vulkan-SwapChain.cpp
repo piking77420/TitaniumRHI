@@ -198,7 +198,7 @@ namespace TiRHI::Vulkan
             m_textures.reserve(images.size());
             for (const auto& image : images)
             {
-                auto& texture = m_textures.emplace_back(getDevice());
+                auto& texture = m_textures.emplace_back(getDevice()).setWidth(getWidth()).setHeight(getHeight());
                 if (!Texture::Private::build(texture, image, m_format))
                 {
                     RHI_LOG_ERROR(std::format(L"Failed to build Swapchain {}", getNameW()), RhiApi::Vulkan);
@@ -302,8 +302,8 @@ namespace TiRHI::Vulkan
         for (size_t i = 0; i < m_textures.size(); ++i)
         {
             auto& renderTarget = m_renderTargets.emplace_back(getDevice());
-            const bool build = renderTarget.setWidth(ext.width)
-                                   .setHeight(ext.height)
+            const bool build = renderTarget.setWidth(getWidth())
+                                   .setHeight(getHeight())
                                    .setRenderPassDescriptor(&m_renderPassDescriptor)
                                    .setName(std::format("{} Swap Chain's RenderTargets {}", getName(), i))
                                    .bindColorAttachement(m_textures[i], 0)
