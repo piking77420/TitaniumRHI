@@ -92,7 +92,10 @@ namespace TiRHI::Vulkan
         };
 
         if (messageTypes & vk::DebugUtilsMessageTypeFlagBitsEXT::eGeneral)
-            addCategory(L"General");
+        {
+            return true; // ignored
+            // addCategory(L"General");
+        }
 
         if (messageTypes & vk::DebugUtilsMessageTypeFlagBitsEXT::eValidation)
             addCategory(L"Validation");

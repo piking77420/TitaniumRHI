@@ -69,12 +69,12 @@ namespace TiRHI::Vulkan
 
         void draw(uint32_t vertexCount, uint32_t instanceCount, uint32_t firstVertex, uint32_t firstInstance);
 
-        void drawIndirect(Buffer& buffer, uint64_t offset, uint32_t drawCount, uint32_t stride);
+        void drawIndirect(Buffer& buffer, uint64_t offset, uint32_t drawCount);
 
         void drawIndexed(uint32_t indexCount, uint32_t instanceCount, uint32_t firstIndex, int32_t vertexOffset,
                          uint32_t firstInstance);
 
-        void drawIndexedIndirect(Buffer& buffer, uint64_t offset, uint32_t drawCount, uint32_t stride);
+        void drawIndexedIndirect(Buffer& buffer, uint64_t offset, uint32_t drawCount);
 
         void pushConstant(void* data, uint32_t size);
 

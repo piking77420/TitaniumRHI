@@ -351,7 +351,7 @@ namespace TiRHI::Vulkan
                                              firstInstance);
     }
 
-    void CommandList::drawIndirect(Buffer& buffer, uint64_t offset, uint32_t drawCount, uint32_t stride)
+    void CommandList::drawIndirect(Buffer& buffer, uint64_t offset, uint32_t drawCount)
     {
         assert(buffer.getState() == ResourceState::IndirectArgument);
         assert((buffer.getUsage() & TiRHI::BufferUsage::Indirect) != TiRHI::BufferUsage::None);
@@ -360,7 +360,8 @@ namespace TiRHI::Vulkan
             return;
 
         getDevice().getVolkTable().vkCmdDrawIndirect(getcurrentFrameCmb(), buffer.getVkBufferFrame(),
-                                                     static_cast<vk::DeviceSize>(offset), drawCount, stride);
+                                                     static_cast<vk::DeviceSize>(offset), drawCount,
+                                                     sizeof(DrawIndirectCommand));
         trackResource(buffer);
     }
 
@@ -370,7 +371,7 @@ namespace TiRHI::Vulkan
         getcurrentFrameCmb().drawIndexed(indexCount, instanceCount, firstIndex, vertexOffset, firstInstance);
     }
 
-    void CommandList::drawIndexedIndirect(Buffer& buffer, uint64_t offset, uint32_t drawCount, uint32_t stride)
+    void CommandList::drawIndexedIndirect(Buffer& buffer, uint64_t offset, uint32_t drawCount)
     {
         assert(buffer.getState() == ResourceState::IndirectArgument);
         assert((buffer.getUsage() & TiRHI::BufferUsage::Indirect) != TiRHI::BufferUsage::None);
@@ -379,7 +380,8 @@ namespace TiRHI::Vulkan
             return;
 
         getDevice().getVolkTable().vkCmdDrawIndexedIndirect(getcurrentFrameCmb(), buffer.getVkBufferFrame(),
-                                                            static_cast<vk::DeviceSize>(offset), drawCount, stride);
+                                                            static_cast<vk::DeviceSize>(offset), drawCount,
+                                                            sizeof(DrawIndexedIndirectCommand));
         trackResource(buffer);
     }
 

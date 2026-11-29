@@ -7,6 +7,7 @@
 #include <DirectX12/DirectX12-Utils.hpp>
 #include <DirectX12/DirectX12-CommandList.hpp>
 #include <DirectX12/DirectX12-AcquireFrame.hpp>
+#include <DirectX12/Private/IndirectSignature.hpp>
 
 namespace TiRHI::DirectX12
 {
@@ -146,7 +147,7 @@ namespace TiRHI::DirectX12
                    m_descriptorAllocatorCbvSrvUav
                        .setDescriptorHeapType(D3D12_DESCRIPTOR_HEAP_TYPE::D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV)
                        .build(*this) &&
-                   m_descritproManager.build(m_device);
+                   m_descritproManager.build(m_device) && initDrawIndirect();
         }
         RHI_LOG_FATAL(L"Factory was null in device creating", RhiApi::DirectX12);
 
@@ -441,7 +442,6 @@ namespace TiRHI::DirectX12
     }
 
     bool Device::initMemoryAllocator(const MComPtr<IDXGIAdapter1>& adapter1)
-
     {
         D3D12MA::ALLOCATOR_DESC desc = {};
 
@@ -450,6 +450,27 @@ namespace TiRHI::DirectX12
         desc.Flags = static_cast<D3D12MA::ALLOCATOR_FLAGS>(D3D12MA_RECOMMENDED_ALLOCATOR_FLAGS);
 
         return SUCCEEDED(D3D12MA::CreateAllocator(&desc, m_allocator.ReleaseAndGetAddressOf()));
+    }
+
+    bool Device::initDrawIndirect()
+    {
+        auto feat = getFeaturesEnable();
+        const bool isSupported =
+            std::ranges::find(getFeaturesEnable(), TiRHI::Adapter::Features::DrawIndirect) != feat.end();
+        if (!isSupported)
+            return false;
+
+        m_drawIndirectSignatures.drawSignature = DirectX12::Private::createCommandSignature<DrawIndexedIndirectCommand>(
+            m_device.Get(), D3D12_INDIRECT_ARGUMENT_TYPE_DRAW);
+        m_drawIndirectSignatures.drawIndexedSignature =
+            DirectX12::Private::createCommandSignature<DrawIndexedIndirectCommand>(
+                m_device.Get(), D3D12_INDIRECT_ARGUMENT_TYPE_DRAW_INDEXED);
+
+        // TODO check if support mesh shader
+        // m_dispatchSignature =
+        //   createCommandSignature<DispatchIndirectCommand>(m_device, D3D12_INDIRECT_ARGUMENT_TYPE_DISPATCH);
+
+        return m_drawIndirectSignatures.drawIndexedSignature && m_drawIndirectSignatures.drawSignature;
     }
 
 }
