@@ -9,6 +9,39 @@
 
 namespace TiRHI::Vulkan::Private
 {
+    template<typename T>
+    struct vkDescriptorType;
+
+    template<>
+    struct vkDescriptorType<DescriptorSet::UnorderedAccessBuffer>
+    {
+        static constexpr vk::DescriptorType NativeType = vk::DescriptorType::eStorageBuffer;
+    };
+
+    template<>
+    struct vkDescriptorType<DescriptorSet::ReadOnlyBuffer>
+    {
+        static constexpr vk::DescriptorType NativeType = vk::DescriptorType::eStorageBuffer;
+    };
+
+    template<>
+    struct vkDescriptorType<DescriptorSet::ConstantBuffer>
+    {
+        static constexpr vk::DescriptorType NativeType = vk::DescriptorType::eUniformBuffer;
+    };
+
+    template<>
+    struct vkDescriptorType<DescriptorSet::SampledTexture>
+    {
+        static constexpr vk::DescriptorType NativeType = vk::DescriptorType::eCombinedImageSampler;
+    };
+
+    template<>
+    struct vkDescriptorType<DescriptorSet::UnorderedAccessTexture>
+    {
+        static constexpr vk::DescriptorType NativeType = vk::DescriptorType::eStorageImage;
+    };
+
     std::optional<DescriporManager::DescriptorSetHandle>
     DescriporManager::allocAndWriteDescriptors(vk::Device device, const BindingsLayout& layout, size_t count)
     {
@@ -79,12 +112,11 @@ namespace TiRHI::Vulkan::Private
         if (m_device == VK_NULL_HANDLE)
             return;
 
-       std::array<vk::DescriptorSet, MaxFramesInFlight> allocatedSet;
+        std::array<vk::DescriptorSet, MaxFramesInFlight> allocatedSet;
         for (size_t i = 0; i < descriptorSetHandle.descriptorCount; i++)
             allocatedSet[i] = descriptorSetHandle.descriptorSets[i].descriptorSet;
-        
-        m_device.freeDescriptorSets(
-            pools[descriptorSetHandle.poolIndex].pool.get(),
+
+        m_device.freeDescriptorSets(pools[descriptorSetHandle.poolIndex].pool.get(),
                                     std::span(allocatedSet.data(), descriptorSetHandle.descriptorCount));
 
         pools[descriptorSetHandle.poolIndex].remainingSize += descriptorSetHandle.descriptorCount;
@@ -92,7 +124,7 @@ namespace TiRHI::Vulkan::Private
         descriptorSetHandle = {}; // reset
     }
 
-     void DescriporManager::release(const BindingsLayout& layout, size_t poolIndex ,vk::DescriptorSet & vkDescriptorSet)
+    void DescriporManager::release(const BindingsLayout& layout, size_t poolIndex, vk::DescriptorSet& vkDescriptorSet)
     {
         // TODO CALL THIS IN DEFFERED DESTROY
         auto it = m_descriptorPoolMap.find(layout);
@@ -211,6 +243,15 @@ namespace TiRHI::Vulkan::Private
                     {
                         vkBinding.descriptorType = vk::DescriptorType::eUniformBuffer;
                     }
+                    else if constexpr (std::is_same_v<T, DescriptorSet::UnorderedAccessTexture>)
+                    {
+                        vkBinding.descriptorType = vk::DescriptorType::eStorageImage;
+                    }
+                     else if constexpr (std::is_same_v<T, DescriptorSet::ReadOnlyBuffer> 
+                         || std::is_same_v<T, DescriptorSet::UnorderedAccessBuffer> )
+                    {
+                        vkBinding.descriptorType = vk::DescriptorType::eStorageBuffer;
+                    }
                     else
                     {
                         static_assert(false);
@@ -298,10 +339,12 @@ namespace TiRHI::Vulkan::Private
                                 .setImageView(Texture::Private::getImageView(*value.texture))
                                 .setImageLayout(layout);
 
-                            descriptorWrite.setDescriptorType(vk::DescriptorType::eCombinedImageSampler)
+                            descriptorWrite.setDescriptorType(vkDescriptorType<T>::NativeType)
                                 .setPImageInfo(&descriptorImageInfo);
                         }
-                        else if constexpr (std::is_same_v<T, DescriptorSet::ConstantBuffer>)
+                        else if constexpr (std::is_same_v<T, DescriptorSet::ConstantBuffer> ||
+                                           std::is_same_v<T, DescriptorSet::ReadOnlyBuffer> ||
+                                           std::is_same_v<T, DescriptorSet::UnorderedAccessBuffer>)
                         {
                             if (!value.buffer)
                                 return;
@@ -325,8 +368,20 @@ namespace TiRHI::Vulkan::Private
                                                    .setOffset(0)
                                                    .setRange(vk::WholeSize);
 
-                            descriptorWrite.setDescriptorType(vk::DescriptorType::eUniformBuffer)
+                            descriptorWrite.setDescriptorType(vkDescriptorType<T>::NativeType)
                                 .setPBufferInfo(&bufferInfo);
+                        }
+                        else if constexpr (std::is_same_v<T, DescriptorSet::UnorderedAccessTexture>)
+                        {
+                            vk::ImageLayout layout = vk::ImageLayout::eGeneral;
+
+                            auto& descriptorImageInfo = vkDescriptorImageInfos.emplace_back();
+                            descriptorImageInfo.setSampler({})
+                                .setImageView(Texture::Private::getImageView(*value.texture))
+                                .setImageLayout(layout);
+
+                            descriptorWrite.setDescriptorType(vkDescriptorType<T>::NativeType)
+                                .setPImageInfo(&descriptorImageInfo);
                         }
                     },
                     binding);

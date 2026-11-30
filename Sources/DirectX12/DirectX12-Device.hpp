@@ -93,6 +93,8 @@ namespace TiRHI::DirectX12
 
         void beginFrame();
 
+        bool isSupportingCompute() const;
+
         MComPtr<ID3D12Device> getNativeDevice() const
         {
             return m_device;

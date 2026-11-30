@@ -18,7 +18,7 @@ namespace TiRHI::DirectX12
     class Device;
     class RenderPassDescriptor;
 
-    class GraphicPipeline : public BaseGraphicPipiline<GraphicPipeline, Device, DescriptorSet, RenderPassDescriptor>,
+    class GraphicPipeline : public BaseGraphicPipeline<GraphicPipeline, Device, DescriptorSet, RenderPassDescriptor>,
                             public TiRHI::Private::FrameTracked<GraphicPipeline>
     {
     public:

@@ -5,6 +5,7 @@
 #include <Vulkan/Vulkan-Device.hpp>
 #include <Vulkan/Vulkan-RHI.hpp>
 #include <Vulkan/Vulkan-Device.hpp>
+#include <Vulkan/Vulkan-ComputePipeline.hpp>
 #include <Vulkan/Vulkan-GraphicPipeline.hpp>
 #include <Vulkan/Vulkan-Sampler.hpp>
 #include <Vulkan/Vulkan-DescriptorSet.hpp>
@@ -271,20 +272,46 @@ namespace TiRHI::Vulkan
     {
         BaseCommandList::bindPipeline(graphicPipeline);
         getcurrentFrameCmb().bindPipeline(vk::PipelineBindPoint::eGraphics,
-                                          GraphicPipeline::Private::getPipeline(*m_recordState.graphicPipeline));
+                                          GraphicPipeline::Private::getPipeline(graphicPipeline));
         trackResource(graphicPipeline);
+    }
+
+    void CommandList::bindPipeline(ComputePipeline& computePipeline)
+    {
+        BaseCommandList::bindPipeline(computePipeline);
+        getcurrentFrameCmb().bindPipeline(vk::PipelineBindPoint::eCompute,
+                                          ComputePipeline::Private::getPipeline(computePipeline));
+        trackResource(computePipeline);
     }
 
     void CommandList::bindDescriptorSet(DescriptorSet& descriptorSet, uint32_t set)
     {
-        if (!m_recordState.graphicPipeline) [[unlikely]]
+        if (std::holds_alternative<std::monostate>(m_recordState.pipeline)) [[unlikely]]
             return;
 
         std::array<vk::DescriptorSet, 1> vkDescriporSet = {
             DescriptorSet::Private::getDescriptorSetFrame(descriptorSet)};
-        getcurrentFrameCmb().bindDescriptorSets(
-            vk::PipelineBindPoint::eGraphics,
-            GraphicPipeline::Private::getPipelineLayout(*m_recordState.graphicPipeline), set, vkDescriporSet, {});
+
+        std::visit(overloads{[](std::monostate) { ; },
+                             [&](const GraphicPipeline* pipeline)
+                             {
+                                 if (!pipeline)
+                                     return;
+
+                                 getcurrentFrameCmb().bindDescriptorSets(
+                                     vk::PipelineBindPoint::eGraphics,
+                                     GraphicPipeline::Private::getPipelineLayout(*pipeline), set, vkDescriporSet, {});
+                             },
+                             [&](const ComputePipeline* pipeline)
+                             {
+                                 if (!pipeline)
+                                     return;
+                                 getcurrentFrameCmb().bindDescriptorSets(
+                                     vk::PipelineBindPoint::eCompute,
+                                     ComputePipeline::Private::getPipelineLayout(*pipeline), set, vkDescriporSet, {});
+                             }},
+                   m_recordState.pipeline);
+
         for (auto& binding : descriptorSet.getBindingsLayout().bindings)
         {
             std::visit(
@@ -300,7 +327,14 @@ namespace TiRHI::Vulkan
                         if (value.sampler)
                             m_trackedResources.emplace_back(value.sampler);
                     }
-                    else if constexpr (std::is_same_v<T, DescriptorSet::ConstantBuffer>)
+                    else if constexpr (std::is_same_v<T, DescriptorSet::UnorderedAccessTexture>)
+                    {
+                        if (value.texture)
+                            m_trackedResources.emplace_back(value.texture);
+                    }
+                    else if constexpr (std::is_same_v<T, DescriptorSet::ConstantBuffer> ||
+                                       std::is_same_v<T, DescriptorSet::ReadOnlyBuffer> ||
+                                       std::is_same_v<T, DescriptorSet::UnorderedAccessBuffer>)
                     {
                         if (value.buffer)
                         {
@@ -385,26 +419,62 @@ namespace TiRHI::Vulkan
         trackResource(buffer);
     }
 
+    void CommandList::dispatchImpl(uint32_t x, uint32_t y, uint32_t z)
+    {
+        if (!std::holds_alternative<ComputePipeline*>(m_recordState.pipeline))
+        {
+            RHI_LOG_ERROR(
+                std::format(L"Command list :{}, Missing bindinded compute pipline while dispatch", getNameW()), Api);
+            return;
+        }
+        getDevice().getVolkTable().vkCmdDispatch(getcurrentFrameCmb(), x, y, z);
+    }
+
     void CommandList::pushConstant(void* data, uint32_t size)
     {
         if (data == nullptr || size == 0)
             return;
 
-        if (!m_recordState.graphicPipeline)
+        if (std::holds_alternative<std::monostate>(m_recordState.pipeline))
             return;
-        vk::PipelineLayout layout = GraphicPipeline::Private::getPipelineLayout(*m_recordState.graphicPipeline);
-        if (layout == VK_NULL_HANDLE)
+
+        struct PipelinePushConstantInfo
+        {
+            vk::PipelineLayout layout{};
+            const std::optional<PushConstant>* pushConstant = nullptr;
+        };
+
+        const PipelinePushConstantInfo pipelineInfo = std::visit(
+            overloads{[](std::monostate) { return PipelinePushConstantInfo{}; },
+                      [](const GraphicPipeline* pipeline)
+                      {
+                          if (!pipeline)
+                              return PipelinePushConstantInfo{};
+                          return PipelinePushConstantInfo{GraphicPipeline::Private::getPipelineLayout(*pipeline),
+                                                          &pipeline->getPushConstant()};
+                      },
+                      [](const ComputePipeline* pipeline)
+                      {
+                          if (!pipeline)
+                              return PipelinePushConstantInfo{};
+                          return PipelinePushConstantInfo{ComputePipeline::Private::getPipelineLayout(*pipeline),
+                                                          &pipeline->getPushConstant()};
+                      }},
+            m_recordState.pipeline);
+
+        if (pipelineInfo.layout == VK_NULL_HANDLE)
         {
             RHI_LOG_ERROR(L"vk::PipelineLayout was null", Api);
             return;
         }
 
-        if (std::optional<PushConstant> pushConstant = m_recordState.graphicPipeline->getPushConstant())
-        {
-            assert(size == pushConstant->size);
-            getcurrentFrameCmb().pushConstants(layout, Vulkan::Private::toVulkan(pushConstant->flag), 0u,
-                                               pushConstant->size, data);
-        }
+        if (!pipelineInfo.pushConstant || !*pipelineInfo.pushConstant)
+            return;
+
+        const PushConstant& pushConstant = **pipelineInfo.pushConstant;
+        assert(size == pushConstant.size);
+        getcurrentFrameCmb().pushConstants(pipelineInfo.layout, Vulkan::Private::toVulkan(pushConstant.flag), 0u,
+                                           pushConstant.size, data);
     }
 
     void CommandList::upload2d(Texture& texture, std::span<const std::byte> data)
@@ -595,6 +665,11 @@ namespace TiRHI::Vulkan
     void CommandList::trackResource(GraphicPipeline& graphicPipeline)
     {
         m_trackedResources.emplace_back(&graphicPipeline);
+    }
+
+    void CommandList::trackResource(ComputePipeline& computePipeline)
+    {
+        m_trackedResources.emplace_back(&computePipeline);
     }
 
     void CommandList::trackResource(RenderTargets& renderTargets)

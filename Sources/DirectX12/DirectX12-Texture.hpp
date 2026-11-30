@@ -47,6 +47,12 @@ namespace TiRHI::DirectX12
             {
                 return texture.m_shaderRenderView;
             }
+
+            static const std::optional<TiRHI::DirectX12::Private::DescriptorHandle>&
+            getUnorderedAccessView(const Texture& texture)
+            {
+                return texture.m_unorderedAccessView;
+            }
         };
 
         bool build();
@@ -76,6 +82,8 @@ namespace TiRHI::DirectX12
         std::optional<TiRHI::DirectX12::Private::DescriptorHandle> m_renderTargetView;
 
         std::optional<TiRHI::DirectX12::Private::DescriptorHandle> m_shaderRenderView;
+
+        std::optional<TiRHI::DirectX12::Private::DescriptorHandle> m_unorderedAccessView;
 
         bool build(MComPtr<ID3D12Resource> image);
 

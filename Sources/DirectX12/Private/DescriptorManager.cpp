@@ -5,6 +5,36 @@
 
 namespace TiRHI::DirectX12::Private
 {
+    template<typename T>
+    struct DX12DescriptorType;
+
+    template<typename T>
+    struct DX12DescriptorType;
+
+    template<>
+    struct DX12DescriptorType<DescriptorSet::ConstantBuffer>
+    {
+        static constexpr D3D12_DESCRIPTOR_RANGE_TYPE NativeType = D3D12_DESCRIPTOR_RANGE_TYPE_CBV;
+    };
+
+    template<>
+    struct DX12DescriptorType<DescriptorSet::ReadOnlyBuffer>
+    {
+        static constexpr D3D12_DESCRIPTOR_RANGE_TYPE NativeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
+    };
+
+    template<>
+    struct DX12DescriptorType<DescriptorSet::UnorderedAccessBuffer>
+    {
+        static constexpr D3D12_DESCRIPTOR_RANGE_TYPE NativeType = D3D12_DESCRIPTOR_RANGE_TYPE_UAV;
+    };
+
+    template<>
+    struct DX12DescriptorType<DescriptorSet::UnorderedAccessTexture>
+    {
+        static constexpr D3D12_DESCRIPTOR_RANGE_TYPE NativeType = D3D12_DESCRIPTOR_RANGE_TYPE_UAV;
+    };
+
     struct DescriptorRangeKey
     {
         D3D12_DESCRIPTOR_RANGE_TYPE type;
@@ -205,6 +235,7 @@ namespace TiRHI::DirectX12::Private
 
                                 rangesBuilder.addReference(parameterIndex, rangeIndex);
                             };
+
                             if constexpr (std::is_same_v<T, DirectX12::DescriptorSet::SampledTexture>)
                             {
                                 // for texture and sampler
@@ -230,21 +261,23 @@ namespace TiRHI::DirectX12::Private
                                         pushRootParameter(index, samplerRangeIndex, 1u, visibility);
                                     });
                             }
-                            else if constexpr (std::is_same_v<T, DirectX12::DescriptorSet::ConstantBuffer>)
+                            else if constexpr (std::is_same_v<T, DirectX12::DescriptorSet::ConstantBuffer> ||
+                                               std::is_same_v<T, DirectX12::DescriptorSet::ReadOnlyBuffer> ||
+                                               std::is_same_v<T, DirectX12::DescriptorSet::UnorderedAccessBuffer> ||
+                                               std::is_same_v<T, DirectX12::DescriptorSet::UnorderedAccessTexture>)
                             {
                                 constexpr uint32_t count = 1;
-                                const uint32_t constantBufferRangeIndex = rangesBuilder.getOrCreateRangeIndex(
-                                    getKey(D3D12_DESCRIPTOR_RANGE_TYPE::D3D12_DESCRIPTOR_RANGE_TYPE_CBV));
+                                const uint32_t rangeIndex =
+                                    rangesBuilder.getOrCreateRangeIndex(getKey(DX12DescriptorType<T>::NativeType));
 
-                                forEachShaderStage(value.shaderStageFlag,
-                                                   [&](TiRHI::ShaderStageFlags flagBit, uint32_t index) -> void
-                                                   {
-                                                       emplaceOffsetAndCountParameterTable(index, 1,
-                                                                                           value.bindingIndex);
+                                forEachShaderStage(
+                                    value.shaderStageFlag,
+                                    [&](TiRHI::ShaderStageFlags flagBit, uint32_t index) -> void
+                                    {
+                                        emplaceOffsetAndCountParameterTable(index, count, value.bindingIndex);
 
-                                                       pushRootParameter(index, constantBufferRangeIndex, 1,
-                                                                         Private::toDirectX12(flagBit));
-                                                   });
+                                        pushRootParameter(index, rangeIndex, 1, Private::toDirectX12(flagBit));
+                                    });
                             }
                             else
                             {

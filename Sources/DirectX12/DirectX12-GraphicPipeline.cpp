@@ -14,7 +14,7 @@ namespace TiRHI::DirectX12
     }
 
     GraphicPipeline::GraphicPipeline(Device& device)
-        : BaseGraphicPipiline(device)
+        : BaseGraphicPipeline(device)
     {
     }
 

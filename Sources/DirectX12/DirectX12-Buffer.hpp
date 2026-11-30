@@ -51,11 +51,13 @@ namespace TiRHI::DirectX12
 
         ID3D12Resource* getNativeBufferFrame();
 
-        const TiRHI::DirectX12::Private::DescriptorHandle* getDescriptorHandleFrame() const;
+        const TiRHI::DirectX12::Private::DescriptorHandle* getSRVHandleFrame() const;
+
+        const TiRHI::DirectX12::Private::DescriptorHandle* getUAVHandleFrame() const;
 
         uint32_t getCurrentAllocatedFrameIndex() const;
 
-        Buffer& setLastFrameUsed(uint64_t value, uint32_t frameIndex); 
+        Buffer& setLastFrameUsed(uint64_t value, uint32_t frameIndex);
 
     private:
         struct AllocatedBuffer : public TiRHI::Private::FrameTracked<AllocatedBuffer>
@@ -64,7 +66,11 @@ namespace TiRHI::DirectX12
         };
 
         std::vector<AllocatedBuffer> m_allocatedBuffers;
-        std::vector<std::optional<TiRHI::DirectX12::Private::DescriptorHandle>> m_constantBufferViews;
+
+        // TODO MAX FRAME IN FLIGHT
+        std::vector<std::optional<TiRHI::DirectX12::Private::DescriptorHandle>> m_srvHandle;
+
+        std::vector<std::optional<TiRHI::DirectX12::Private::DescriptorHandle>> m_uavHandle;
 
         void destroy();
 

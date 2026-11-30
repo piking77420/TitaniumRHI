@@ -81,6 +81,7 @@ namespace TiRHI
         }
 
     protected:
+        // TODO clear it when build called
         struct BinaryModule
         {
             ShaderStage stage;
@@ -136,24 +137,43 @@ namespace TiRHI
         std::optional<PushConstant> m_pushConstant;
     };
 
-    // TODO fix typo
+    template<typename T, typename TDevice, typename TDescriptorSet>
+    class BaseComputePipeline : public BasePipeline<T, TDevice, TDescriptorSet>
+    {
+    public:
+        using _Derived = T;
+        using _DescriptorSet = TDescriptorSet;
+
+        BaseComputePipeline() = delete;
+        ~BaseComputePipeline() = default;
+        BaseComputePipeline(const BaseComputePipeline&) = delete;
+        BaseComputePipeline& operator=(const BaseComputePipeline&) = delete;
+        BaseComputePipeline(BaseComputePipeline&&) noexcept = default;
+        BaseComputePipeline& operator=(BaseComputePipeline&&) noexcept = default;
+        BaseComputePipeline(TDevice& device)
+            : BasePipeline<T, TDevice, TDescriptorSet>(device)
+        {
+            static_assert(std::derived_from<T, BaseComputePipeline<T, TDevice, TDescriptorSet>>);
+        }
+    };
+
     template<typename T, typename TDevice, typename TDescriptorSet, typename TRenderPassDescriptor>
-    class BaseGraphicPipiline : public BasePipeline<T, TDevice, TDescriptorSet>
+    class BaseGraphicPipeline : public BasePipeline<T, TDevice, TDescriptorSet>
     {
     public:
         using _Derived = T;
         using _RenderPassDescriptor = TRenderPassDescriptor;
 
-        BaseGraphicPipiline() = delete;
-        ~BaseGraphicPipiline() = default;
-        BaseGraphicPipiline(const BaseGraphicPipiline&) = delete;
-        BaseGraphicPipiline& operator=(const BaseGraphicPipiline&) = delete;
-        BaseGraphicPipiline(BaseGraphicPipiline&&) noexcept = default;
-        BaseGraphicPipiline& operator=(BaseGraphicPipiline&&) noexcept = default;
-        BaseGraphicPipiline(TDevice& device)
+        BaseGraphicPipeline() = delete;
+        ~BaseGraphicPipeline() = default;
+        BaseGraphicPipeline(const BaseGraphicPipeline&) = delete;
+        BaseGraphicPipeline& operator=(const BaseGraphicPipeline&) = delete;
+        BaseGraphicPipeline(BaseGraphicPipeline&&) noexcept = default;
+        BaseGraphicPipeline& operator=(BaseGraphicPipeline&&) noexcept = default;
+        BaseGraphicPipeline(TDevice& device)
             : BasePipeline<T, TDevice, TDescriptorSet>(device)
         {
-            static_assert(std::derived_from<T, BaseGraphicPipiline<T, TDevice, TDescriptorSet, TRenderPassDescriptor>>);
+            static_assert(std::derived_from<T, BaseGraphicPipeline<T, TDevice, TDescriptorSet, TRenderPassDescriptor>>);
         }
 
         T& setRenderPassDescritptor(const _RenderPassDescriptor* renderPassDescriptor)

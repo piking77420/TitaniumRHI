@@ -12,6 +12,7 @@
 #include <DirectX12/DirectX12-RenderTargets.hpp>
 #include <DirectX12/Private/RhiToDirectX12.hpp>
 #include <DirectX12/DirectX12-GraphicPipeline.hpp>
+#include <DirectX12/DirectX12-ComputePipeline.hpp>
 #include <DirectX12/DirectX12-DescriptorSet.hpp>
 #include <DirectX12/DirectX12-Sampler.hpp>
 #include <DirectX12/DirectX12-Buffer.hpp>
@@ -355,102 +356,181 @@ namespace TiRHI::DirectX12
     {
         BaseCommandList::bindPipeline(graphicPipeline);
 
-        if (!m_recordState.graphicPipeline)
+        if (std::holds_alternative<std::monostate>(m_recordState.pipeline))
             return;
 
-        const DirectX12::Private::D3D12DescriptorRootSignatureLayout* root =
-            GraphicPipeline::Private::getD3D12DescriptorRootSignatureLayout(*m_recordState.graphicPipeline);
+        const auto* root = GraphicPipeline::Private::getD3D12DescriptorRootSignatureLayout(graphicPipeline);
+        if (!root)
+            return;
 
         bindRootSignature(root ? root->rootSignature.Get() : nullptr);
-        ID3D12PipelineState* state = GraphicPipeline::Private::getPipelineState(*m_recordState.graphicPipeline);
+        ID3D12PipelineState* state = GraphicPipeline::Private::getPipelineState(graphicPipeline);
         m_commandList->SetPipelineState(state);
-
         m_commandList->IASetPrimitiveTopology(DirectX12::Private::toDirectX12(graphicPipeline.getPrimitiveTopology()));
         trackResource(graphicPipeline);
     }
 
-    void CommandList::bindDescriptorSet(const DescriptorSet& descriptorSet, uint32_t set)
+    void CommandList::bindPipeline(_ComputePipeline& computePipeline)
+    {
+        BaseCommandList::bindPipeline(computePipeline);
+
+        if (std::holds_alternative<std::monostate>(m_recordState.pipeline))
+            return;
+        const auto* root = ComputePipeline::Private::getD3D12DescriptorRootSignatureLayout(computePipeline);
+        if (!root)
+            return;
+        bindRootSignature(root ? root->rootSignature.Get() : nullptr);
+        ID3D12PipelineState* state = ComputePipeline::Private::getPipelineState(computePipeline);
+        m_commandList->SetPipelineState(state);
+        trackResource(computePipeline);
+    }
+
+    void CommandList::bindDescriptorSet(const DescriptorSet& descriptorSet,
+                                        [[maybe_unsed]] uint32_t set) // Fix multiple set
     {
         if (!BaseCommandList::onBindDescriptorSet(descriptorSet))
             return;
 
-        const DirectX12::Private::D3D12DescriptorRootSignatureLayout* root =
-            GraphicPipeline::Private::getD3D12DescriptorRootSignatureLayout(*m_recordState.graphicPipeline);
+        const auto* root = getRootOfBindedPipeline();
+        const bool isComputePipeline = std::holds_alternative<ComputePipeline*>(m_recordState.pipeline);
 
         if (!root)
             return;
 
-        auto& bindingsLayout = descriptorSet.getBindingsLayout();
+        const auto& bindingsLayout = descriptorSet.getBindingsLayout();
 
         if (bindingsLayout.bindings.empty())
             return;
 
-        auto& spaceDescriptor = root->spaceDescriptor;
+        // Preserves your existing lookup.
+        // If spaceDescriptor stores multiple sets, select `set` here.
+        const auto& spaceDescriptor = root->spaceDescriptor;
+        (void)set;
+
+        auto bindTable = [&](uint32_t rootParameterIndex, D3D12_GPU_DESCRIPTOR_HANDLE gpuHandle)
+        {
+            if (isComputePipeline)
+            {
+                m_commandList->SetComputeRootDescriptorTable(rootParameterIndex, gpuHandle);
+            }
+            else
+            {
+                // Includes mesh and amplification shaders.
+                m_commandList->SetGraphicsRootDescriptorTable(rootParameterIndex, gpuHandle);
+            }
+        };
 
         for (const auto& binding : bindingsLayout.bindings)
         {
             std::visit(
-                overloads{[&](const DescriptorSet::SampledTexture& sampledTexture)
-                          {
-                              if (!sampledTexture.texture || !sampledTexture.sampler)
-                                  return;
-                              forEachShaderStage(
-                                  sampledTexture.shaderStageFlag,
-                                  [&]([[maybe_unused]] ShaderStageFlags stage, uint32_t index)
-                                  {
-                                      std::optional<TiRHI::DirectX12::Private::DescriptorHandle> handleTexture =
-                                          Texture::Private::getShaderRenderViewHandle(*sampledTexture.texture);
-                                      std::optional<TiRHI::DirectX12::Private::DescriptorHandle> handleSampler =
-                                          sampledTexture.sampler->getShaderViewHandle();
+                [&](const auto& value)
+                {
+                    using T = std::remove_cvref_t<decltype(value)>;
 
-                                      if (!handleTexture || !handleSampler || handleTexture->gpuHandle.ptr == 0 ||
-                                          handleSampler->gpuHandle.ptr == 0)
-                                          return;
+                    if constexpr (std::is_same_v<T, DescriptorSet::SampledTexture>)
+                    {
+                        if (!value.texture || !value.sampler)
+                            return;
 
-                                      auto& offsetAndCount =
-                                          spaceDescriptor.bindingsSetTableOffset[index][sampledTexture.bindingIndex];
-                                      assert(offsetAndCount.count == 2);
-                                      auto& rootParameterBindingTexture =
-                                          spaceDescriptor.rootParameterTable[index][offsetAndCount.offset];
-                                      auto& rootParameterBindingSampler =
-                                          spaceDescriptor.rootParameterTable[index][offsetAndCount.offset + 1];
+                        const auto handleTexture = Texture::Private::getShaderRenderViewHandle(*value.texture);
 
-                                      m_commandList->SetGraphicsRootDescriptorTable(
-                                          rootParameterBindingTexture.rootParameterIndex, handleTexture->gpuHandle);
+                        const auto handleSampler = value.sampler->getShaderViewHandle();
 
-                                      m_commandList->SetGraphicsRootDescriptorTable(
-                                          rootParameterBindingSampler.rootParameterIndex, handleSampler->gpuHandle);
+                        if (!handleTexture || !handleSampler || handleTexture->gpuHandle.ptr == 0 ||
+                            handleSampler->gpuHandle.ptr == 0)
+                        {
+                            return;
+                        }
 
-                                      trackResource(*sampledTexture.texture);
-                                      trackResource(*sampledTexture.sampler);
-                                  });
-                          },
-                          [&](const DescriptorSet::ConstantBuffer& constantBuffer)
-                          {
-                              if (!constantBuffer.buffer)
-                                  return;
+                        forEachShaderStage(value.shaderStageFlag,
+                                           [&](ShaderStageFlags, uint32_t index)
+                                           {
+                                               const auto& offsetAndCount =
+                                                   spaceDescriptor.bindingsSetTableOffset[index][value.bindingIndex];
 
-                              const TiRHI::DirectX12::Private::DescriptorHandle* handleBuffer =
-                                  constantBuffer.buffer->getDescriptorHandleFrame();
+                                               assert(offsetAndCount.count == 2);
 
-                              if (!handleBuffer)
-                                  return;
+                                               const auto& textureBinding =
+                                                   spaceDescriptor.rootParameterTable[index][offsetAndCount.offset];
 
-                              forEachShaderStage(
-                                  constantBuffer.shaderStageFlag,
-                                  [&]([[maybe_unused]] ShaderStageFlags stage, uint32_t index)
-                                  {
-                                      auto& offsetAndCount =
-                                          spaceDescriptor.bindingsSetTableOffset[index][constantBuffer.bindingIndex];
-                                      auto& rootParameterBindingBuffer =
-                                          spaceDescriptor.rootParameterTable[index][offsetAndCount.offset];
-                                      m_commandList->SetGraphicsRootDescriptorTable(
-                                          rootParameterBindingBuffer.rootParameterIndex, handleBuffer->gpuHandle);
-                                  });
-                              trackResource(*constantBuffer.buffer);
-                          },
-                          [&](auto&& value)
-                          { static_assert(AlwaysFalse<decltype(value)>, "Unsupported binding type"); }},
+                                               const auto& samplerBinding =
+                                                   spaceDescriptor.rootParameterTable[index][offsetAndCount.offset + 1];
+
+                                               bindTable(textureBinding.rootParameterIndex, handleTexture->gpuHandle);
+
+                                               bindTable(samplerBinding.rootParameterIndex, handleSampler->gpuHandle);
+                                           });
+
+                        trackResource(*value.texture);
+                        trackResource(*value.sampler);
+                    }
+                    else if constexpr (std::is_same_v<T, DescriptorSet::UnorderedAccessTexture>)
+                    {
+                        if (!value.texture)
+                            return;
+
+                        const std::optional<TiRHI::DirectX12::Private::DescriptorHandle> handleTexture =
+                            isComputePipeline ? Texture::Private::getUnorderedAccessView(*value.texture)
+                                              : Texture::Private::getShaderRenderViewHandle(*value.texture);
+
+                        if (!handleTexture || handleTexture->gpuHandle.ptr == 0)
+                        {
+                            return;
+                        }
+
+                        forEachShaderStage(value.shaderStageFlag,
+                                           [&](ShaderStageFlags, uint32_t index)
+                                           {
+                                               const auto& offsetAndCount =
+                                                   spaceDescriptor.bindingsSetTableOffset[index][value.bindingIndex];
+
+                                               assert(offsetAndCount.count == 1);
+
+                                               const auto& textureBinding =
+                                                   spaceDescriptor.rootParameterTable[index][offsetAndCount.offset];
+
+                                               bindTable(textureBinding.rootParameterIndex, handleTexture->gpuHandle);
+                                           });
+
+                        trackResource(*value.texture);
+                    }
+                    else if constexpr (std::is_same_v<T, DescriptorSet::ConstantBuffer> ||
+                                       std::is_same_v<T, DescriptorSet::ReadOnlyBuffer> ||
+                                       std::is_same_v<T, DescriptorSet::UnorderedAccessBuffer>)
+                    {
+                        if (!value.buffer)
+                            return;
+
+                        // ConstantBuffer requires a CBV.
+                        // UnorderedAccessBuffer requires a UAV.
+                        const auto* handleBuffer = value.buffer->getSRVHandleFrame();
+
+                        if (!handleBuffer || handleBuffer->gpuHandle.ptr == 0)
+                        {
+                            return;
+                        }
+
+                        forEachShaderStage(value.shaderStageFlag,
+                                           [&](ShaderStageFlags, uint32_t index)
+                                           {
+                                               const auto& offsetAndCount =
+                                                   spaceDescriptor.bindingsSetTableOffset[index][value.bindingIndex];
+
+                                               assert(offsetAndCount.count == 1);
+
+                                               const auto& bufferBinding =
+                                                   spaceDescriptor.rootParameterTable[index][offsetAndCount.offset];
+
+                                               bindTable(bufferBinding.rootParameterIndex, handleBuffer->gpuHandle);
+                                           });
+
+                        trackResource(*value.buffer);
+                    }
+                    else
+                    {
+                        static_assert(AlwaysFalse<T>, "Unsupported binding type");
+                    }
+                },
                 binding);
         }
     }
@@ -462,13 +542,18 @@ namespace TiRHI::DirectX12
             return;
         }
 
-        std::span<const uint32_t> stridesPerBinding = m_recordState.graphicPipeline->getStridesPerBinding();
+        if (!std::holds_alternative<GraphicPipeline*>(m_recordState.pipeline))
+            return;
+
+        GraphicPipeline* pipeline = std::get<GraphicPipeline*>(m_recordState.pipeline);
+
+        std::span<const uint32_t> stridesPerBinding = pipeline->getStridesPerBinding();
 
         if (stridesPerBinding.size() <= bindingIndex)
         {
             RHI_LOG_ERROR(std::format(L"Cannot bind vertex buffer at binding {}: graphics pipeline '{}' "
                                       L"has no valid vertex stride for this binding.",
-                                      bindingIndex, m_recordState.graphicPipeline->getNameW()),
+                                      bindingIndex, pipeline->getNameW()),
                           _Derived::Api);
         }
 
@@ -532,25 +617,53 @@ namespace TiRHI::DirectX12
         m_commandList->ExecuteIndirect(signature, drawCount, buffer.getNativeBufferFrame(), 0ull, nullptr, 0ull);
     }
 
+    void CommandList::dispatchImpl(uint32_t x, uint32_t y, uint32_t z)
+    {
+        m_commandList->Dispatch(x, y, z);
+    }
+
     void CommandList::pushConstant(void* data, size_t size)
     {
         if (data == nullptr || size == 0)
             return;
 
-        if (!m_recordState.graphicPipeline)
+        if (std::holds_alternative<std::monostate>(m_recordState.pipeline))
             return;
 
         if (!m_recordStateD3D12.currentRootSignature)
             return;
 
-        if (std::optional<PushConstant> pushConstant = m_recordState.graphicPipeline->getPushConstant())
+        struct PipelinePushConstantInfo
         {
+            DirectX12::Private::D3D12DescriptorRootSignatureLayout* ptrLayour = nullptr;
+            const std::optional<PushConstant> pushConstant;
+        };
+
+        const PipelinePushConstantInfo pipelineInfo =
+            std::visit(overloads{[](std::monostate) { return PipelinePushConstantInfo{}; },
+                                 [&](const GraphicPipeline* pipeline)
+                                 {
+                                     if (!pipeline)
+                                         return PipelinePushConstantInfo{};
+                                     return PipelinePushConstantInfo{
+                                         GraphicPipeline::Private::getD3D12DescriptorRootSignatureLayout(*pipeline),
+                                         pipeline->getPushConstant()};
+                                 },
+                                 [&](const ComputePipeline* pipeline)
+                                 {
+                                     if (!pipeline)
+                                         return PipelinePushConstantInfo{};
+                                     return PipelinePushConstantInfo{
+                                         ComputePipeline::Private::getD3D12DescriptorRootSignatureLayout(*pipeline),
+                                         pipeline->getPushConstant()};
+                                 }},
+                       m_recordState.pipeline);
+
+        if (pipelineInfo.ptrLayour && pipelineInfo.pushConstant)
+        {
+            // TODO use it above
             assert(size % 4 == 0);
-            const DirectX12::Private::D3D12DescriptorRootSignatureLayout* root =
-                GraphicPipeline::Private::getD3D12DescriptorRootSignatureLayout(*m_recordState.graphicPipeline);
-
-            const UINT rootParameterIndex = root->spaceDescriptor.pushConstantParameterIndex;
-
+            const UINT rootParameterIndex = pipelineInfo.ptrLayour->spaceDescriptor.pushConstantParameterIndex;
             m_commandList->SetGraphicsRoot32BitConstants(rootParameterIndex, static_cast<UINT>(size / 4), data, 0);
         }
     }
@@ -668,8 +781,13 @@ namespace TiRHI::DirectX12
     {
         if (m_recordStateD3D12.currentRootSignature == rootSignature)
             return;
+        const bool isComputePipeline = std::holds_alternative<ComputePipeline*>(m_recordState.pipeline);
 
-        m_commandList->SetGraphicsRootSignature(rootSignature);
+        if (isComputePipeline)
+            m_commandList->SetComputeRootSignature(rootSignature);
+        else
+            m_commandList->SetGraphicsRootSignature(rootSignature);
+
         m_recordStateD3D12.currentRootSignature = rootSignature;
     }
 
@@ -724,9 +842,36 @@ namespace TiRHI::DirectX12
         m_trackedResource.emplace_back(&graphicPipeline);
     }
 
+    void CommandList::trackResource(ComputePipeline& computePipeline)
+    {
+        m_trackedResource.emplace_back(&computePipeline);
+    }
+
     void CommandList::trackResource(Private::StagingBuffer&& stagingBuffer)
     {
         m_trackedResource.emplace_back(std::move(stagingBuffer));
+    }
+
+    const DirectX12::Private::D3D12DescriptorRootSignatureLayout* CommandList::getRootOfBindedPipeline()
+    {
+        return std::visit(
+            overloads{
+                [](std::monostate) -> const DirectX12::Private::D3D12DescriptorRootSignatureLayout* { return nullptr; },
+                [](const GraphicPipeline* pipeline) -> const DirectX12::Private::D3D12DescriptorRootSignatureLayout*
+                {
+                    if (!pipeline)
+                        return nullptr;
+
+                    return GraphicPipeline::Private::getD3D12DescriptorRootSignatureLayout(*pipeline);
+                },
+                [](const ComputePipeline* pipeline) -> const DirectX12::Private::D3D12DescriptorRootSignatureLayout*
+                {
+                    if (!pipeline)
+                        return nullptr;
+
+                    return ComputePipeline::Private::getD3D12DescriptorRootSignatureLayout(*pipeline);
+                }},
+            m_recordState.pipeline);
     }
 
 } // namespace TiRHI::DirectX12

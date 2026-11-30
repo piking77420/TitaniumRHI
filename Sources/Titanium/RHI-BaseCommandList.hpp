@@ -46,7 +46,7 @@ namespace TiRHI
     };
 
     template<typename T, typename TDevice, typename TRenderTarget, typename TRenderPassDescriptor,
-             typename TGraphicPipeline, typename TDescriptorSet>
+             typename TGraphicPipeline, typename TComputePipeline, typename TDescriptorSet>
     class BaseCommandList : public Object<T, TDevice>
     {
     public:
@@ -54,6 +54,7 @@ namespace TiRHI
         using _RenderPassDescriptor = TRenderPassDescriptor;
         using _RenderTarget = TRenderTarget;
         using _GraphicPipeline = TGraphicPipeline;
+        using _ComputePipeline = TComputePipeline;
         using _DescriptorSet = TDescriptorSet;
 
         BaseCommandList() = delete;
@@ -66,17 +67,35 @@ namespace TiRHI
             : Object<T, TDevice>(device)
         {
             static_assert(std::derived_from<T, BaseCommandList<T, TDevice, TRenderTarget, TRenderPassDescriptor,
-                                                               TGraphicPipeline, TDescriptorSet>>);
+                                                               TGraphicPipeline, TComputePipeline, TDescriptorSet>>);
+        }
+
+        void dispatch(uint32_t x, uint32_t y = 1, uint32_t z = 1)
+        {
+            if (!std::holds_alternative<TComputePipeline*>(m_recordState.pipeline))
+            {
+                RHI_LOG_ERROR(std::format(L"Command list :{}, Missing bindinded compute pipline while dispatch",
+                                          this->getNameW()),
+                              _Derived::Api);
+                return;
+            }
+
+            if (x == 0)
+                return;
+
+            static_cast<_Derived*>(this)->dispatchImpl(x, y, z);
         }
 
     protected:
+        using Pipeline = std::variant<std::monostate, _GraphicPipeline*, TComputePipeline*>;
+
         struct RecordState
         {
             bool isRecording = false;
             bool isInRenderPass = false;
             const _RenderPassDescriptor* renderPassDescritptor = nullptr;
             _RenderTarget* renderTargets = nullptr;
-            const _GraphicPipeline* graphicPipeline = nullptr;
+            Pipeline pipeline{};
             const _DescriptorSet* descriptorSet = nullptr;
 
             void reset()
@@ -85,7 +104,7 @@ namespace TiRHI
                 isInRenderPass = false;
                 renderPassDescritptor = nullptr;
                 renderTargets = nullptr;
-                graphicPipeline = nullptr;
+                pipeline.emplace<std::monostate>();
                 descriptorSet = nullptr;
             }
         } m_recordState;
@@ -98,7 +117,7 @@ namespace TiRHI
                     std::format(
                         L"CommandList {}: Try to record commandList while the command list is already in record state",
                         this->getNameW()),
-                    RhiApi::Common);
+                    _Derived::Api);
                 return false;
             }
 
@@ -116,7 +135,7 @@ namespace TiRHI
                     std::format(L"CommandList {}: Try to ending record commandList while the command list was "
                                 L"not in record state",
                                 this->getNameW()),
-                    RhiApi::Common);
+                    _Derived::Api);
                 return;
             }
 
@@ -129,7 +148,7 @@ namespace TiRHI
             {
                 RHI_LOG_ERROR(std::format(L"CommandList {}: Cannot begin render pass: command list was not recording.",
                                           this->getNameW()),
-                              RhiApi::Common);
+                              _Derived::Api);
                 return false;
             }
 
@@ -139,7 +158,7 @@ namespace TiRHI
                     std::format(
                         L"CommandList {}: Cannot begin render pass: RenderTargets{} 's render passDescritptor is null.",
                         this->getNameW(), renderTargets.getNameW()),
-                    RhiApi::Common);
+                    _Derived::Api);
                 return false;
             }
             m_recordState.renderTargets = &renderTargets;
@@ -243,15 +262,21 @@ namespace TiRHI
             }
         }*/
 
-        void bindPipeline(const _GraphicPipeline& graphicPipeline)
+        void bindPipeline(_GraphicPipeline& graphicPipeline)
         {
-            m_recordState.graphicPipeline = &graphicPipeline;
+            m_recordState.pipeline.emplace<_GraphicPipeline*>(&graphicPipeline);
+            m_recordState.descriptorSet = nullptr;
+        }
+
+        void bindPipeline(_ComputePipeline& computePipeline)
+        {
+            m_recordState.pipeline.emplace<_ComputePipeline*>(&computePipeline);
             m_recordState.descriptorSet = nullptr;
         }
 
         bool onBindDescriptorSet(const _DescriptorSet& _DescriptorSet)
         {
-            if (!m_recordState.graphicPipeline)
+            if (std::holds_alternative<std::monostate>(m_recordState.pipeline))
             {
                 RHI_LOG_ERROR(L"Try to bind descriptor set when no binded pipline", RhiApi::Common);
                 return false;
@@ -263,10 +288,10 @@ namespace TiRHI
 
         bool onBindBuffer()
         {
-            if (!m_recordState.graphicPipeline)
+            if (std::holds_alternative<std::monostate>(m_recordState.pipeline))
             {
-                RHI_LOG_ERROR(L"Cannot bind buffer: no graphics pipeline is currently bound. "
-                              L"Bind a graphics pipeline before binding buffers.",
+                RHI_LOG_ERROR(L"Cannot bind buffer: no pipeline is currently bound. "
+                              L"Bind a pipeline before binding buffers.",
                               _Derived::Api);
                 return false;
             }

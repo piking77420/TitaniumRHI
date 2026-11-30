@@ -12,7 +12,7 @@ namespace TiRHI::Vulkan
     }
 
     GraphicPipeline::GraphicPipeline(GraphicPipeline&& other) noexcept
-        : BaseGraphicPipiline(std::move(other))
+        : BaseGraphicPipeline(std::move(other))
     {
         m_pipelineLayout = std::exchange(other.m_pipelineLayout, vk::PipelineLayout{});
         m_pipeline = std::exchange(other.m_pipeline, vk::Pipeline{});
@@ -24,7 +24,7 @@ namespace TiRHI::Vulkan
             return *this;
 
         destroy();
-        BaseGraphicPipiline::operator=(std::move(other));
+        BaseGraphicPipeline::operator=(std::move(other));
         m_pipelineLayout = std::exchange(other.m_pipelineLayout, vk::PipelineLayout{});
         m_pipeline = std::exchange(other.m_pipeline, vk::Pipeline{});
 

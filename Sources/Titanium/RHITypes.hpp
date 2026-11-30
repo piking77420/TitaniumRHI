@@ -623,6 +623,7 @@ namespace TiRHI
 
     IMPLEMENT_TO_STRING_TITANIUM(CompareOp, RHI_COMPARE_OP_LIST)
 
+    // TODO TO DELETE
 #define RHI_DESCRIPTOR_TYPE_LIST(X)                                                                                    \
     X(UniformBuffer)                                                                                                   \
     X(StorageBuffer)                                                                                                   \
@@ -641,6 +642,7 @@ namespace TiRHI
     X(Dynamic)                                                                                                         \
     X(Immutable)
 
+    // TODO to remove
     enum class DescriptorSetType
     {
 #define X(name) name,
@@ -707,7 +709,8 @@ namespace TiRHI
     X(Raw, 1u << 4)                                                                                                    \
     X(Indirect, 1u << 5)                                                                                               \
     X(CopySource, 1u << 6)                                                                                             \
-    X(CopyDestination, 1u << 7)
+    X(CopyDestination, 1u << 7)                                                                                        \
+    X(UnorderedAccess, 1u << 8)
 
     enum struct BufferUsage : uint8_t
     {
