@@ -10,6 +10,8 @@ target_sources(
         Private/DeviceQueueFamily.hpp
         Private/StaginBuffer.cpp
         Private/StaginBuffer.hpp
+        Private/TimeStampManager.cpp
+        Private/TimeStampManager.hpp
         Private/RHIToVulkan.cpp
         Private/RHIToVulkan.hpp
         Private/Transition.hpp

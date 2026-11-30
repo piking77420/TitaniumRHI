@@ -83,34 +83,11 @@ namespace TiRHI::Vulkan
         getcurrentFrameCmb().begin(beginInfo);
         m_trackedResources.clear();
 
-        if (getRHI().getUseTimeStamp())
-        {
-            const size_t currentF = getRHI().getCurrentFrame();
-            auto& timeStampContext = Device::Private::getTimeStampContext(getDevice());
-            timeStampContext.startFrameQuery[currentF] = timeStampContext.lastUsedQuery++;
-            timeStampContext.timeStampResults[currentF].push_back(0);
-            getcurrentFrameCmb().writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe,
-                                                timeStampContext.timeStampQueryPoolUnique[currentF].get(),
-                                                timeStampContext.startFrameQuery[currentF]);
-        }
-
         return true;
     }
 
     bool CommandList::endRecord()
     {
-        if (getRHI().getUseTimeStamp())
-        {
-            const size_t currentF = getRHI().getCurrentFrame();
-            auto& timeStampContext = Device::Private::getTimeStampContext(getDevice());
-
-            timeStampContext.endFrameQuery[currentF] = timeStampContext.lastUsedQuery++;
-            getcurrentFrameCmb().writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe,
-                                                timeStampContext.timeStampQueryPoolUnique[currentF].get(),
-                                                timeStampContext.endFrameQuery[currentF]);    
-           timeStampContext.timeStampResults[currentF].push_back(0);
-        }
-
         getcurrentFrameCmb().end();
         onEndRecord();
         return true;
@@ -138,6 +115,31 @@ namespace TiRHI::Vulkan
             return;
 
         getcurrentFrameCmb().endDebugUtilsLabelEXT();
+    }
+
+    void CommandList::beginTimeStamp(std::string_view name)
+    {
+        const size_t currentF = getRHI().getCurrentFrame();
+        auto& timeStampContext = Device::Private::getTimeStampContext(getDevice());
+
+        m_timeStamps[currentF].emplace_back().name = std::move(name);
+
+        timeStampContext.startFrameQuery[currentF] = timeStampContext.lastUsedQuery++;
+        timeStampContext.timeStampResults[currentF].push_back(0);
+        getcurrentFrameCmb().writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe,
+                                            timeStampContext.timeStampQueryPoolUnique[currentF].get(),
+                                            timeStampContext.startFrameQuery[currentF]);
+    }
+
+    void CommandList::endTimeStamp()
+    {
+        const size_t currentF = getRHI().getCurrentFrame();
+        auto& timeStampContext = Device::Private::getTimeStampContext(getDevice());
+        timeStampContext.endFrameQuery[currentF] = timeStampContext.lastUsedQuery++;
+        getcurrentFrameCmb().writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe,
+                                            timeStampContext.timeStampQueryPoolUnique[currentF].get(),
+                                            timeStampContext.endFrameQuery[currentF]);
+        timeStampContext.timeStampResults[currentF].push_back(0);
     }
 
     bool CommandList::beginRenderPass(const BeginRenderPass& beginRenderPass, RenderTargets& renderTargets)

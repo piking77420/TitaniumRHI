@@ -45,9 +45,15 @@ namespace TiRHI::Vulkan
 
         bool endRecord();
 
+        void beginTimeStamp(std::string_view name);
+
+        void endTimeStamp();
+
         void beginDebugLabel(std::string_view name, std::optional<std::span<const float, 4>> color = {});
 
         void endDebugLabel();
+
+        void beginTimeStamp();
 
         bool beginRenderPass(const BeginRenderPass& beginRenderPass, RenderTargets& renderTargets);
 
@@ -103,6 +109,8 @@ namespace TiRHI::Vulkan
         } m_vulkanStorage;
 
         std::array<uint64_t, MaxFramesInFlight> m_lastSubmitedFrames;
+
+        std::array<std::vector<TimeStamp>, MaxFramesInFlight> m_timeStamps;
 
         static vk::ImageMemoryBarrier makeImageBarrier(Texture& texture, ResourceState current, ResourceState target);
 

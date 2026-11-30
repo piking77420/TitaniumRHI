@@ -20,17 +20,19 @@ namespace TiRHI::Vulkan
     // TODO PRIVATE HEADER
     struct TimeStampContext
     {
-        std::vector<vk::UniqueQueryPool> timeStampQueryPoolUnique;
+        vk::UniqueQueryPool queryPoolUnique;
 
-        std::array<std::vector<uint64_t>, MaxFramesInFlight> timeStampResults;
+        // result of query pool must be continous
+        std::vector<uint64_t> timeStampResults;
 
-        std::array<uint32_t, MaxFramesInFlight> startFrameQuery{};
+        std::vector<TimeStamp> timeStamp;
+    };
 
-        std::array<uint32_t, MaxFramesInFlight> endFrameQuery{};
+    struct TimeStampManager
+    {
+        std::array<TimeStampContext, MaxFramesInFlight> timeStampContexts;
 
         uint32_t lastUsedQuery = 0;
-
-        uint64_t lastElapsedNanoseconds{};
     };
 
     struct Allocator
@@ -87,6 +89,11 @@ namespace TiRHI::Vulkan
             }
 
             static TimeStampContext& getTimeStampContext(Device& device)
+            {
+                return device.m_timeStamp;
+            }
+
+            static const TimeStampContext& getTimeStampContext(const Device& device)
             {
                 return device.m_timeStamp;
             }

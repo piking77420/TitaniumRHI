@@ -722,6 +722,14 @@ namespace TiRHI
 
     IMPLEMENT_TO_STRING_TITANIUM(BufferUpdateMode, RHI_BUFFER_UPDATE_MODE_LIST)
 
+    struct TimeStamp
+    {
+        std::string name;
+        uint64_t start;
+        uint64_t end;
+        uint64_t elapsed;
+    };
+
     struct PushConstant
     {
         ShaderStageFlags flag;
