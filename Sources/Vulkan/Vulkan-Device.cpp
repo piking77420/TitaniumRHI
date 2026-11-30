@@ -86,7 +86,8 @@ namespace TiRHI::Vulkan
                initVolkTable() && 
                createSynchronisationPrimitives() && 
                initVmaAllocator(getRHI().getInstance()) && 
-               initCommandPool();
+               initCommandPool() && 
+               initQueryPool();
         // clang-format on
     }
 
@@ -200,9 +201,54 @@ namespace TiRHI::Vulkan
         m_dispatch.vkWaitForFences(m_device.get(), fencesCount, vkFences, vk::True,
                                    std::numeric_limits<uint64_t>::max());
 
-        // TODO COLLECT DATA
+        
         const uint64_t completed = m_device->getSemaphoreCounterValue(m_timeLine.timeLineSemaphore.get());
         m_deferredDeletionQueue.collect(completed);
+
+        const size_t frameIndex = getRHI().getCurrentFrame();
+        if (getRHI().getUseTimeStamp())
+        {
+            // We want the actual frame index and not the previous index
+            // because we want the latest render frame so it's actually the current index
+            // the previous one is index is actually the last recorded ! not render 
+            const uint64_t submissionValue = m_timeLine.nextSubmissionValueFrames[frameIndex];
+            auto& results = m_timeStamp.timeStampResults[frameIndex];
+            const vk::QueryPool pool = m_timeStamp.timeStampQueryPoolUnique[frameIndex].get();
+
+            // The frame slot must no longer be used by the GPU.
+            assert(submissionValue <= completed);
+            if (pool)
+            {
+                if (submissionValue != 0 && !results.empty())
+                {
+                    const size_t resultSize = results.size();
+                    const size_t typeSize = sizeof(uint64_t);
+                    const vk::Result result = static_cast<vk::Result>(getVolkTable().vkGetQueryPoolResults(
+                        static_cast<VkDevice>(m_device.get()), pool, 0, static_cast<uint32_t>(resultSize),
+                        typeSize * resultSize, results.data(), typeSize, VK_QUERY_RESULT_64_BIT));
+
+                    if (result == vk::Result::eSuccess)
+                    {
+                        const uint64_t elapsed = results[m_timeStamp.endFrameQuery[frameIndex]] -
+                                                 results[m_timeStamp.startFrameQuery[frameIndex]];
+
+                        const double period = getSourceAdapter(getRHI()).getProperties().limits.timeStampPeriod;
+
+                        m_timeStamp.lastElapsedNanoseconds =
+                            static_cast<uint64_t>(static_cast<double>(elapsed) * period);
+                    }
+                    else if (result != vk::Result::eNotReady)
+                    {
+                        VulkanCheckErrorStatus(result);
+                    }
+                }
+
+                m_device->resetQueryPool(pool, 0, MaxTimeStampQueryCount);
+            }
+
+            results.clear();
+            m_timeStamp.lastUsedQuery = 0;
+        }
     }
 
     bool Device::isSupportingCompute() const
@@ -280,21 +326,24 @@ namespace TiRHI::Vulkan
             queueCreateInfo[i].pQueuePriorities = queuePriority.data();
         }
 
+        // mandatory featurs
         vk::PhysicalDeviceFeatures enabledFeatures{};
-        std::vector<const char*> getDeviceExtensionName = getDeviceVkExtensionName(featuresToEnable, enabledFeatures);
 
-        vk::PhysicalDeviceTimelineSemaphoreFeatures enabledTimeline{};
-        enabledTimeline.setTimelineSemaphore(vk::True);
+        vk::PhysicalDeviceVulkan12Features features12{};
+        features12.hostQueryReset = getRHI().getUseTimeStamp();
+        features12.timelineSemaphore = vk::True;
+
+        std::vector<const char*> deviceExtensions = getDeviceVkExtensionName(featuresToEnable, enabledFeatures);
+        features12.drawIndirectCount = enabledFeatures.multiDrawIndirect; // dont touch
 
         vk::DeviceCreateInfo deviceCreateInfo{};
-        deviceCreateInfo.sType = vk::StructureType::eDeviceCreateInfo;
-        deviceCreateInfo.pNext = &enabledTimeline;
+        deviceCreateInfo.pNext = &features12;
         deviceCreateInfo.pQueueCreateInfos = queueCreateInfo.data();
         deviceCreateInfo.queueCreateInfoCount = static_cast<uint32_t>(queueCreateInfo.size());
-        deviceCreateInfo.pEnabledFeatures = &enabledFeatures;
 
-        deviceCreateInfo.enabledExtensionCount = static_cast<uint32_t>(getDeviceExtensionName.size());
-        deviceCreateInfo.ppEnabledExtensionNames = getDeviceExtensionName.data();
+        deviceCreateInfo.pEnabledFeatures = &enabledFeatures;
+        deviceCreateInfo.enabledExtensionCount = static_cast<uint32_t>(deviceExtensions.size());
+        deviceCreateInfo.ppEnabledExtensionNames = deviceExtensions.data();
 
         m_device = physicalDevice.createDeviceUnique(deviceCreateInfo);
         onCreateDeviceSuccess(adapter, m_device.get() != VK_NULL_HANDLE);
@@ -389,11 +438,49 @@ namespace TiRHI::Vulkan
         return m_commandPool.get();
     }
 
+    bool Device::initQueryPool()
+    {
+        if (!getRHI().getUseTimeStamp())
+        {
+            return true;
+        }
+
+        vk::QueryPoolCreateInfo vkQueryPoolCreateInfo = {};
+        vkQueryPoolCreateInfo.setQueryType(vk::QueryType::eTimestamp).setQueryCount(MaxTimeStampQueryCount);
+
+        for (size_t i = 0; i < getRHI().getFrameInFlight(); i++)
+        {
+            auto& pool = m_timeStamp.timeStampQueryPoolUnique.emplace_back(
+                m_device->createQueryPoolUnique(vkQueryPoolCreateInfo));
+            if (!pool)
+                return false;
+
+           m_device->resetQueryPool(pool.get(), 0, MaxTimeStampQueryCount);
+
+            vk::DebugUtilsObjectNameInfoEXT nameInfo{};
+            const std::string name = std::string("timeStampQueryPool ") + std::to_string(i);
+            nameInfo.objectType = vk::ObjectType::eQueryPool;
+            nameInfo.objectHandle =
+                reinterpret_cast<uint64_t>(static_cast<VkQueryPool>(m_timeStamp.timeStampQueryPoolUnique[i].get()));
+            nameInfo.pObjectName = name.data();
+
+           getNativeDevice().setDebugUtilsObjectNameEXT(nameInfo);
+        }
+
+        return true;
+    }
+
+    uint64_t Device::getElapsedTime() const
+    {
+        return m_timeStamp.lastElapsedNanoseconds;
+    }
+
     uint64_t Device::Private::getNextSubmissionValue(const Device& device)
     {
         const size_t currentFrame = device.getRHI().getCurrentFrame();
 
         return device.m_timeLine.nextSubmissionValueFrames[currentFrame];
     }
+
 
 } // namespace TiRHI::Vulkan

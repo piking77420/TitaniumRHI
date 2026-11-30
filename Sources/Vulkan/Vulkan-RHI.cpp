@@ -49,7 +49,7 @@ namespace TiRHI::Vulkan
     {
         Adapter::Properties::Limits limits;
         limits.minUniformBufferOffset = properties.limits.minUniformBufferOffsetAlignment;
-
+        limits.timeStampPeriod = properties.limits.timestampPeriod;
         return limits;
     }
 

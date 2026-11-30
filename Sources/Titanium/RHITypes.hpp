@@ -117,7 +117,6 @@ namespace TiRHI
     X(RayQuery)                                                                                              \
     X(RayTracingPipeline)                                                                                    \
     X(MeshShader)                                                                                            \
-    X(TimeStamp)
 
     enum struct AdapterFeatures : uint64_t
     {
@@ -830,9 +829,10 @@ namespace TiRHI
 
     struct RhiCreate
     {
-        bool useDebugLabel = false;
-        size_t frameInFlight = 2;
         LogCallBackSignature logCallback;
+        size_t frameInFlight = 2;
+        bool useDebugLabel = false;
+        bool useTimeStamp = false;
     };
 
     using WindowHandle = void*;
@@ -855,7 +855,7 @@ namespace TiRHI
     }
 
     constexpr size_t MaxFramesInFlight = 3;
-
+    static constexpr uint32_t MaxTimeStampQueryCount = 1024;
 } // namespace TiRHI
 
 #endif // TITANIUM_RHI_TYPES_H

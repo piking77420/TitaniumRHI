@@ -17,6 +17,22 @@ namespace TiRHI::Vulkan
     class CommandList;
     class AcquiredFrame;
 
+    // TODO PRIVATE HEADER
+    struct TimeStampContext
+    {
+        std::vector<vk::UniqueQueryPool> timeStampQueryPoolUnique;
+
+        std::array<std::vector<uint64_t>, MaxFramesInFlight> timeStampResults;
+
+        std::array<uint32_t, MaxFramesInFlight> startFrameQuery{};
+
+        std::array<uint32_t, MaxFramesInFlight> endFrameQuery{};
+
+        uint32_t lastUsedQuery = 0;
+
+        uint64_t lastElapsedNanoseconds{};
+    };
+
     struct Allocator
     {
         VmaAllocator vmaAllocator = VK_NULL_HANDLE;
@@ -68,6 +84,11 @@ namespace TiRHI::Vulkan
             static vk::CommandPool getDefaultCommandPool(Device& device)
             {
                 return device.m_commandPool.get();
+            }
+
+            static TimeStampContext& getTimeStampContext(Device& device)
+            {
+                return device.m_timeStamp;
             }
         };
 
@@ -133,6 +154,8 @@ namespace TiRHI::Vulkan
             return m_dispatch;
         }
 
+        uint64_t getElapsedTime() const;
+
     private:
         friend Private;
 
@@ -172,6 +195,8 @@ namespace TiRHI::Vulkan
 
         Allocator m_vmaAllocator;
 
+        TimeStampContext m_timeStamp;
+
         TiRHI::Private::DeferredDeletionQueue m_deferredDeletionQueue;
 
         bool checkExtensionToEnableValid(const Adapter& adapter, std::vector<AdapterFeatures>& finalFeatures);
@@ -186,6 +211,8 @@ namespace TiRHI::Vulkan
         bool initVmaAllocator(Vulkan::Instance& instance);
 
         bool initCommandPool();
+
+        bool initQueryPool();
     };
 
 } // namespace TiRHI::Vulkan

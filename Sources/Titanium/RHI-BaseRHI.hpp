@@ -54,6 +54,11 @@ namespace TiRHI
             return m_useDebugLabel;
         }
 
+        bool getUseTimeStamp() const
+        {
+            return m_useTimeStamp;
+        }
+
     protected:
         // Number of frames that may be processed concurrently.
         //
@@ -67,12 +72,17 @@ namespace TiRHI
         size_t m_currentFrame = 0;
 
         bool m_useDebugLabel = false;
+
+        bool m_useTimeStamp = false;
     };
 
     template<typename Derived>
     inline BaseRHI<Derived>::BaseRHI(const RhiCreate& rhiCreate)
+        // TODO Change it to store struct 
+        // or builder pattern
         : m_framesInFlight(std::min(MaxFramesInFlight, rhiCreate.frameInFlight))
         , m_useDebugLabel(rhiCreate.useDebugLabel)
+        , m_useTimeStamp(rhiCreate.useTimeStamp)
     {
         static_assert(std::derived_from<Derived, BaseRHI<Derived>>, "Derived must inherit from RHI<Derived>");
 

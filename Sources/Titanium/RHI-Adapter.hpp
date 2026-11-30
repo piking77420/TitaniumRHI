@@ -18,6 +18,7 @@ namespace TiRHI
             struct Limits
             {
                 uint32_t minUniformBufferOffset;
+                float timeStampPeriod = 0.f;
                 auto operator<=>(const Limits&) const = default;
             } limits;
 
