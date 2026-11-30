@@ -623,34 +623,6 @@ namespace TiRHI
 
     IMPLEMENT_TO_STRING_TITANIUM(CompareOp, RHI_COMPARE_OP_LIST)
 
-    // TODO TO DELETE
-#define RHI_DESCRIPTOR_TYPE_LIST(X)                                                                                    \
-    X(UniformBuffer)                                                                                                   \
-    X(StorageBuffer)                                                                                                   \
-    X(SampledTexture)                                                                                                  \
-    X(StorageTexture)
-
-    enum class BufferType
-    {
-#define X(name) name,
-        RHI_DESCRIPTOR_TYPE_LIST(X)
-#undef X
-    };
-    IMPLEMENT_TO_STRING_TITANIUM(BufferType, RHI_DESCRIPTOR_TYPE_LIST)
-
-#define RHI_DESCRIPTOR_SET_TYPE_LIST(X)                                                                                \
-    X(Dynamic)                                                                                                         \
-    X(Immutable)
-
-    // TODO to remove
-    enum class DescriptorSetType
-    {
-#define X(name) name,
-        RHI_DESCRIPTOR_SET_TYPE_LIST(X)
-#undef X
-    };
-    IMPLEMENT_TO_STRING_TITANIUM(DescriptorSetType, RHI_DESCRIPTOR_SET_TYPE_LIST)
-
 #define RHI_TEXTURE_FLAG_LIST(X)                                                                                       \
     X(None, 0)                                                                                                         \
     X(ShaderResource, 1u << 0)                                                                                         \
@@ -712,7 +684,7 @@ namespace TiRHI
     X(CopyDestination, 1u << 7)                                                                                        \
     X(UnorderedAccess, 1u << 8)
 
-    enum struct BufferUsage : uint8_t
+    enum struct BufferUsage : uint16_t
     {
 #define X(name, value) name = value,
         RHI_BUFFER_USAGE_FLAG_LIST(X)
