@@ -13,53 +13,6 @@ namespace TiRHI
     class Adapter
     {
     public:
-        // TODO USE LIST DEFINE
-        enum struct Features
-        {
-            DrawIndirect,
-            RayQuery,
-            RayTracingPipeline,
-            MeshShader,
-        };
-
-        static constexpr std::string_view toString(Features features) noexcept
-        {
-            using namespace std::literals;
-
-            switch (features)
-            {
-            case TiRHI::Adapter::Features::DrawIndirect:
-                return "DrawIndirect"sv;
-            case TiRHI::Adapter::Features::RayQuery:
-                return "RayQuery"sv;
-            case TiRHI::Adapter::Features::RayTracingPipeline:
-                return "RayTracingPipeline"sv;
-            case TiRHI::Adapter::Features::MeshShader:
-                return "MeshShader"sv;
-            default:
-                return "Unknow"sv;
-            }
-        };
-
-        static constexpr std::wstring_view toWString(Features features) noexcept
-        {
-            using namespace std::literals;
-
-            switch (features)
-            {
-            case TiRHI::Adapter::Features::DrawIndirect:
-                return L"DrawIndirect"sv;
-            case TiRHI::Adapter::Features::RayQuery:
-                return L"RayQuery"sv;
-            case TiRHI::Adapter::Features::RayTracingPipeline:
-                return L"RayTracingPipeline"sv;
-            case TiRHI::Adapter::Features::MeshShader:
-                return L"MeshShader"sv;
-            default:
-                return L"Unknow"sv;
-            }
-        };
-
         struct Properties
         {
             struct Limits
@@ -135,7 +88,7 @@ namespace TiRHI
         Adapter& operator=(Adapter&& other) noexcept = default;
         Adapter& operator=(const Adapter& other) = default;
 
-        Adapter(const std::string_view& name, const std::vector<Features>& features, const Properties& property,
+        Adapter(const std::string_view& name, const std::vector<AdapterFeatures>& features, const Properties& property,
                 uint32_t vendorId);
 
         const std::string_view getName() const noexcept
@@ -158,12 +111,12 @@ namespace TiRHI
             return m_properties;
         }
 
-        const std::span<const Features> getFeatures() const noexcept
+        const std::span<const AdapterFeatures> getFeatures() const noexcept
         {
-            return std::span<const Features>(m_features);
+            return std::span<const AdapterFeatures>(m_features);
         }
 
-        template<Features F>
+        template<AdapterFeatures F>
         bool supportFeatures() const
         {
             return std::find(m_features.begin(), m_features.end(), F) != m_features.end();
@@ -179,7 +132,7 @@ namespace TiRHI
         Properties m_properties;
 
         // TODO may use flag
-        std::vector<Features> m_features;
+        std::vector<AdapterFeatures> m_features;
 
         constexpr static std::string_view vendorName(uint32_t vendorId)
         {

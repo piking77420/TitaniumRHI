@@ -74,12 +74,12 @@ namespace TiRHI
             return rhi.getAdapters()[m_adapterIndex];
         }
 
-        std::span<const Adapter::Features> getFeaturesEnable() const
+        std::span<const AdapterFeatures> getFeaturesEnable() const
         {
             return m_featuresEnable;
         }
 
-        T& setFeaturesEnable(const std::span<const Adapter::Features>& features)
+        T& setFeaturesEnable(const std::span<const AdapterFeatures>& features)
         {
             m_featuresEnable.insert(m_featuresEnable.end(), features.begin(), features.end());
             return reinterpret_cast<T&>(*this);
@@ -104,7 +104,7 @@ namespace TiRHI
     protected:
         size_t m_adapterIndex = 0;
 
-        std::vector<Adapter::Features> m_featuresEnable;
+        std::vector<AdapterFeatures> m_featuresEnable;
 
         Adapter m_adapter;
 
@@ -146,16 +146,16 @@ namespace TiRHI
         {
             int64_t score = 0;
 
-            const std::span<const Adapter::Features> features = adapter.getFeatures();
+            const std::span<const AdapterFeatures> features = adapter.getFeatures();
 
             static constexpr int64_t scoreMajorFeatures = 4096;
-            if (std::ranges::contains(features, Adapter::Features::RayQuery))
+            if (std::ranges::contains(features, AdapterFeatures::RayQuery))
                 score += scoreMajorFeatures;
 
-            if (std::ranges::contains(features, Adapter::Features::RayTracingPipeline))
+            if (std::ranges::contains(features, AdapterFeatures::RayTracingPipeline))
                 score += scoreMajorFeatures;
 
-            if (std::ranges::contains(features, Adapter::Features::MeshShader))
+            if (std::ranges::contains(features, AdapterFeatures::MeshShader))
                 score += scoreMajorFeatures;
 
             const Adapter::Properties& properties = adapter.getProperties();

@@ -291,7 +291,6 @@ namespace TiRHI::Vulkan
 
         std::array<vk::DescriptorSet, 1> vkDescriporSet = {
             DescriptorSet::Private::getDescriptorSetFrame(descriptorSet)};
-
         std::visit(overloads{[](std::monostate) { ; },
                              [&](const GraphicPipeline* pipeline)
                              {

@@ -16,30 +16,30 @@ namespace TiRHI::Vulkan
         return false;
     }
 
-    std::vector<Adapter::Features> getAdapterFeatures(const std::vector<vk::ExtensionProperties>& extensions)
+    std::vector<AdapterFeatures> getAdapterFeatures(const std::vector<vk::ExtensionProperties>& extensions)
     {
-        std::vector<Adapter::Features> result;
+        std::vector<AdapterFeatures> result;
 
         if (supportExtension(extensions, VK_KHR_DRAW_INDIRECT_COUNT_EXTENSION_NAME))
         {
-            result.push_back(Adapter::Features::DrawIndirect);
+            result.push_back(AdapterFeatures::DrawIndirect);
         }
 
         const bool accelerationStructure = supportExtension(extensions, VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
 
         if (accelerationStructure && supportExtension(extensions, VK_KHR_RAY_QUERY_EXTENSION_NAME))
         {
-            result.push_back(Adapter::Features::RayQuery);
+            result.push_back(AdapterFeatures::RayQuery);
         }
 
         if (accelerationStructure && supportExtension(extensions, VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME))
         {
-            result.push_back(Adapter::Features::RayTracingPipeline);
+            result.push_back(AdapterFeatures::RayTracingPipeline);
         }
 
         if (supportExtension(extensions, VK_EXT_MESH_SHADER_EXTENSION_NAME))
         {
-            result.push_back(Adapter::Features::MeshShader);
+            result.push_back(AdapterFeatures::MeshShader);
         }
 
         return result;

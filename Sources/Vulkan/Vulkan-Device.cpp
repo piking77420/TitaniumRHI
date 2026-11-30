@@ -18,7 +18,7 @@
 
 namespace TiRHI::Vulkan
 {
-    std::vector<const char*> getDeviceVkExtensionName(const std::span<const Adapter::Features>& features,
+    std::vector<const char*> getDeviceVkExtensionName(const std::span<const AdapterFeatures>& features,
                                                       vk::PhysicalDeviceFeatures& vkPhysicalDeviceFetures)
     {
         std::vector<const char*> out;
@@ -31,28 +31,28 @@ namespace TiRHI::Vulkan
 
         addUnique(VK_KHR_SWAPCHAIN_EXTENSION_NAME); // requires
 
-        for (const Adapter::Features feature : features)
+        for (const AdapterFeatures feature : features)
         {
             switch (feature)
             {
-            case Adapter::Features::DrawIndirect:
+            case AdapterFeatures::DrawIndirect:
                 addUnique(VK_KHR_DRAW_INDIRECT_COUNT_EXTENSION_NAME);
                 vkPhysicalDeviceFetures.multiDrawIndirect = true;
                 vkPhysicalDeviceFetures.drawIndirectFirstInstance = true;
                 break;
-            case Adapter::Features::RayQuery:
+            case AdapterFeatures::RayQuery:
                 addUnique(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
                 addUnique(VK_KHR_RAY_QUERY_EXTENSION_NAME);
                 addUnique(VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME);
                 break;
 
-            case Adapter::Features::RayTracingPipeline:
+            case AdapterFeatures::RayTracingPipeline:
                 addUnique(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
                 addUnique(VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME);
                 addUnique(VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME);
                 break;
 
-            case Adapter::Features::MeshShader:
+            case AdapterFeatures::MeshShader:
                 addUnique(VK_EXT_MESH_SHADER_EXTENSION_NAME);
                 break;
             default:
@@ -78,7 +78,7 @@ namespace TiRHI::Vulkan
             return false;
 
         assert(adapters.size() == nativePhysicalDevice.size());
-        std::vector<Adapter::Features> finalFeatures;
+        std::vector<AdapterFeatures> finalFeatures;
         m_adapter = adapters[m_adapterIndex];
         // clang-format off
         return checkExtensionToEnableValid(adapters[m_adapterIndex], finalFeatures) &&
@@ -216,14 +216,14 @@ namespace TiRHI::Vulkan
         return false;
     }
 
-    bool Device::checkExtensionToEnableValid(const Adapter& adapter, std::vector<Adapter::Features>& finalFeatures)
+    bool Device::checkExtensionToEnableValid(const Adapter& adapter, std::vector<AdapterFeatures>& finalFeatures)
     {
-        const std::span<const Adapter::Features> requested = getFeaturesEnable();
-        const std::span<const Adapter::Features> supported = adapter.getFeatures();
+        const std::span<const AdapterFeatures> requested = getFeaturesEnable();
+        const std::span<const AdapterFeatures> supported = adapter.getFeatures();
 
         bool allSupported = true;
 
-        for (const Adapter::Features feature : requested)
+        for (const AdapterFeatures feature : requested)
         {
             const bool isSupported = std::ranges::find(supported, feature) != supported.end();
 
@@ -236,7 +236,7 @@ namespace TiRHI::Vulkan
                 allSupported = false;
 
                 RHI_LOG_WARNING(std::format(L"Requested feature '{}' is not supported by adapter '{}'",
-                                            Adapter::toWString(feature), adapter.getNameW()),
+                                            toWString(feature), adapter.getNameW()),
                                 RhiApi::Vulkan);
             }
         }
@@ -245,7 +245,7 @@ namespace TiRHI::Vulkan
     }
 
     bool Device::createDevice(vk::PhysicalDevice physicalDevice, vk::SurfaceKHR surface, const Adapter& adapter,
-                              const std::vector<Adapter::Features>& featuresToEnable)
+                              const std::vector<AdapterFeatures>& featuresToEnable)
     {
         m_physicalDevice = physicalDevice;
         m_queueProperties = Vulkan::Private::DeviceQueueProperties(physicalDevice, surface);
