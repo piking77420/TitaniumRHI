@@ -25,6 +25,11 @@ namespace TiRHI::Vulkan
             result.push_back(AdapterFeatures::DrawIndirect);
         }
 
+        if (supportExtension(extensions, VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME))
+        {
+            result.push_back(AdapterFeatures::DynamicRendering);
+        }
+
         const bool accelerationStructure = supportExtension(extensions, VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
 
         if (accelerationStructure && supportExtension(extensions, VK_KHR_RAY_QUERY_EXTENSION_NAME))

@@ -43,6 +43,10 @@ namespace TiRHI::Vulkan
         friend Private;
 
         vk::UniqueFramebuffer m_frameBuffer;
+
+        bool buildWithRenderPass();
+
+        bool buildDynamic();
     };
 
 } // namespace TiRHI::Vulkan

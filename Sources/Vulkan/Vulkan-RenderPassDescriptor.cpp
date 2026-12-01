@@ -13,7 +13,13 @@ namespace TiRHI::Vulkan
 
     bool RenderPassDescriptor::build()
     {
-        return createRenderPass(getDevice().getNativeDevice());
+        const auto& feat = getDevice().getFeaturesEnable();
+        if (std::ranges::find(feat, AdapterFeatures::DynamicRendering) != feat.end())
+        {
+            return createRenderPass(getDevice().getNativeDevice());
+        }
+
+        return true;
     }
 
     bool RenderPassDescriptor::createRenderPass(vk::Device device)

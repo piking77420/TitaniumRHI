@@ -39,6 +39,8 @@ namespace TiRHI::Vulkan
                 addUnique(VK_KHR_DRAW_INDIRECT_COUNT_EXTENSION_NAME);
                 vkPhysicalDeviceFetures.multiDrawIndirect = true;
                 vkPhysicalDeviceFetures.drawIndirectFirstInstance = true;
+            case AdapterFeatures::DynamicRendering:
+                addUnique(VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME);
                 break;
             case AdapterFeatures::RayQuery:
                 addUnique(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
@@ -296,15 +298,27 @@ namespace TiRHI::Vulkan
             queueCreateInfo[i].pQueuePriorities = queuePriority.data();
         }
 
-        // mandatory featurs
+        vk::PhysicalDeviceDynamicRenderingFeaturesKHR dynamicRendering;
+        dynamicRendering.dynamicRendering = vk::True;
+
+        vk::PhysicalDeviceFeatures2 enabledFeature2{};
+
         vk::PhysicalDeviceFeatures enabledFeatures{};
+
+        // mandatory featurs
+   
+        std::vector<const char*> deviceExtensions = getDeviceVkExtensionName(featuresToEnable, enabledFeatures);
 
         vk::PhysicalDeviceVulkan12Features features12{};
         features12.hostQueryReset = getRHI().getUseTimeStamp();
         features12.timelineSemaphore = vk::True;
-
-        std::vector<const char*> deviceExtensions = getDeviceVkExtensionName(featuresToEnable, enabledFeatures);
         features12.drawIndirectCount = enabledFeatures.multiDrawIndirect; // dont touch
+
+        if (std::ranges::find(featuresToEnable, AdapterFeatures::DynamicRendering) == featuresToEnable.end())
+        {
+            features12.pNext = &dynamicRendering;
+        }
+    
 
         vk::DeviceCreateInfo deviceCreateInfo{};
         deviceCreateInfo.pNext = &features12;

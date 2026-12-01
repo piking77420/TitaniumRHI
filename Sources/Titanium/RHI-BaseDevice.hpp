@@ -79,7 +79,7 @@ namespace TiRHI
             return m_featuresEnable;
         }
 
-        bool isSupported(AdapterFeatures features) const
+        bool isUsing(AdapterFeatures features) const
         {
             return std::ranges::find_if(m_featuresEnable, [&features](AdapterFeatures itAdapterFeatures)
                                         { return features == itAdapterFeatures; }) != m_featuresEnable.end();

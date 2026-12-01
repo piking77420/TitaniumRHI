@@ -57,6 +57,10 @@ namespace TiRHI::Vulkan
 
         void endRenderPass();
 
+        bool beginRendering();
+
+        void endRendering();
+
         void setViewPort(const Viewport& viewPort);
 
         void setScissors(const Rect2D& rect2d);

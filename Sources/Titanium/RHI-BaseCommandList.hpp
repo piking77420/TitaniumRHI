@@ -142,27 +142,31 @@ namespace TiRHI
             m_recordState.reset();
         }
 
+        bool onBeginRendering()
+        {
+            if (!isInRecord())
+                return false;
+
+            const auto& feat = this->getDevice().getFeaturesEnable();
+            if (std::ranges::find(feat, AdapterFeatures::DynamicRendering) == feat.end())
+            {
+                // TODO USE AN FLAG FOR FEATURS.....
+                return false;
+            }
+            m_recordState.isInRenderPass = true;
+            return true;
+        }
+
         bool onBeginRenderPass(const BeginRenderPass& beginRenderPass, TRenderTarget& renderTargets)
         {
-            if (!m_recordState.isRecording)
+            if (!isInRecord())
+                return false;
+
+            if (!onRenderPassDescriptorValid(renderTargets))
             {
-                RHI_LOG_ERROR(std::format(L"CommandList {}: Cannot begin render pass: command list was not recording.",
-                                          this->getNameW()),
-                              _Derived::Api);
                 return false;
             }
 
-            if (!renderTargets.getRenderPassDescriptor())
-            {
-                RHI_LOG_ERROR(
-                    std::format(
-                        L"CommandList {}: Cannot begin render pass: RenderTargets{} 's render passDescritptor is null.",
-                        this->getNameW(), renderTargets.getNameW()),
-                    _Derived::Api);
-                return false;
-            }
-            m_recordState.renderTargets = &renderTargets;
-            m_recordState.renderPassDescritptor = renderTargets.getRenderPassDescriptor();
             if (!inspectRenderPassRenderTargetState())
             {
                 m_recordState.renderTargets = nullptr;
@@ -173,15 +177,16 @@ namespace TiRHI
             return true;
         }
 
+        void onEndRendering()
+        {
+            isInRecord();
+            m_recordState.isInRenderPass = false;
+        }
+
         void onEndRenderPass()
         {
-            if (!m_recordState.isRecording)
-            {
-                RHI_LOG_ERROR(std::format(L"CommandList {}: Cannot end render pass: command list was not recording.",
-                                          this->getNameW()),
-                              RhiApi::Common);
+            if (!isInRecord())
                 return;
-            }
 
             if (!m_recordState.isInRenderPass)
             {
@@ -297,6 +302,34 @@ namespace TiRHI
             }
 
             return true;
+        }
+
+    private:
+        bool isInRecord() const
+        {
+            if (!m_recordState.isRecording)
+            {
+                RHI_LOG_ERROR(std::format(L"CommandList {}: Cannot begin render pass: command list was not recording.",
+                                          this->getNameW()),
+                              _Derived::Api);
+                return false;
+            }
+        }
+
+        bool onRenderPassDescriptorValid(TRenderTarget& renderTargets) 
+        {
+            if (!renderTargets.getRenderPassDescriptor())
+            {
+                RHI_LOG_ERROR(
+                    std::format(
+                        L"CommandList {}: Cannot begin render pass: RenderTargets{} 's render passDescritptor is null.",
+                        this->getNameW(), renderTargets.getNameW()),
+                    _Derived::Api);
+                return false;
+            }
+
+            m_recordState.renderTargets = &renderTargets;
+            m_recordState.renderPassDescritptor = renderTargets.getRenderPassDescriptor();
         }
     };
 

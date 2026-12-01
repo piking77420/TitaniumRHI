@@ -21,6 +21,12 @@ namespace TiRHI::Vulkan
 
     bool RenderTargets::build()
     {
+        const auto& feat = getDevice().getFeaturesEnable();
+        if (std::ranges::find(feat, AdapterFeatures::DynamicRendering) != feat.end())
+        {
+            return true;
+        }
+
         if (!BaseRenderTargets::build())
             return false;
 
@@ -28,7 +34,6 @@ namespace TiRHI::Vulkan
 
         if (!getRenderPassDescriptor())
             return false;
-
 
         std::vector<vk::ImageView> views; 
         views.reserve(renderPassDescriptor->getAttachementCount());

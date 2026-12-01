@@ -209,6 +209,19 @@ namespace TiRHI::Vulkan
         onEndRenderPass();
     }
 
+    bool CommandList::beginRendering()
+    {
+        if (!onBeginRecord())
+            return false;
+
+    }
+
+    void CommandList::endRendering()
+    {
+        onEndRendering();
+        getcurrentFrameCmb().endRendering();
+    }
+
     void CommandList::setViewPort(const Viewport& viewPort)
     {
         const vk::Viewport viewport{viewPort.position.x,    viewPort.position.y, viewPort.extend.width,
