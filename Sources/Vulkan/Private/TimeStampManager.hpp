@@ -16,6 +16,7 @@ namespace TiRHI::Vulkan::Private
 
         std::vector<TimeStamp> timeStamp;
     };
+
     // should be in the future queue class
     class TimeStampManager
     {

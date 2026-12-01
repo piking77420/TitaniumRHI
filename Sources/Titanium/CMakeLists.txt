@@ -43,6 +43,8 @@ target_sources(
         RHI-Resource.hpp
         RHI-Surface.cpp
         RHI-Surface.hpp
+        RHI-TimeStampScope.cpp
+        RHI-TimeStampScope.hpp
         RHITypes.cpp
         RHITypes.hpp
         TitaniumHeader.hpp
