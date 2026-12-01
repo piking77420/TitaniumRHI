@@ -96,6 +96,42 @@ namespace TiRHI::Vulkan
         m_dispatch.vkDeviceWaitIdle(static_cast<VkDevice>(m_device.get()));
     }
 
+    void Device::beginFrame()
+    {
+        waitUntilAccomplish();
+
+        if (getRHI().getUseTimeStamp())
+        {
+            const size_t frameIndex = getRHI().getCurrentFrame();
+            const uint64_t submissionValue = m_timeLine.nextSubmissionValueFrames[frameIndex];
+            if (submissionValue != 0)
+            {
+                m_timeStampManager.beginFrame(getNativeDevice(), frameIndex,
+                                              getSourceAdapter(getRHI()).getProperties().limits.timeStampPeriod);
+            }
+        }
+    }
+
+    void Device::waitUntilAccomplish()
+    {
+        const uint64_t submissionValue = m_timeLine.nextSubmissionValueFrames[getRHI().getCurrentFrame()];
+        uint64_t completed = m_device->getSemaphoreCounterValue(m_timeLine.timeLineSemaphore.get());
+        m_deferredDeletionQueue.collect(completed);
+
+        while (completed < submissionValue)
+        {
+            completed = m_device->getSemaphoreCounterValue(m_timeLine.timeLineSemaphore.get());
+            m_deferredDeletionQueue.collect(completed);
+            vk::Semaphore semaphore = m_timeLine.timeLineSemaphore.get();
+            assert(semaphore != VK_NULL_HANDLE);
+            vk::SemaphoreWaitInfo wait{};
+            wait.setPSemaphores(&semaphore).setSemaphoreCount(1).setValues(submissionValue);
+
+            static constexpr uint64_t frameTickOptimal = 16.6666f * 1e6f;  
+            m_device->waitSemaphores(wait, frameTickOptimal);
+        }
+    }
+
     void Device::submitPresent(std::span<const SubmitPresentDesc> submitPresentDesc)
     {
         if (submitPresentDesc.empty())
@@ -182,33 +218,6 @@ namespace TiRHI::Vulkan
 
             const vk::Result result = m_presentQueue.presentKHR(presentInfo);
             VulkanCheckErrorStatus(result);
-        }
-    }
-
-    void Device::beginFrame()
-    {
-        const size_t frameIndex = getRHI().getCurrentFrame();
-        const uint64_t completed = m_device->getSemaphoreCounterValue(m_timeLine.timeLineSemaphore.get());
-        m_deferredDeletionQueue.collect(completed);
-        const uint64_t submissionValue = m_timeLine.nextSubmissionValueFrames[frameIndex];
-
-        if (completed <= submissionValue)
-        {
-            vk::Semaphore semaphore = m_timeLine.timeLineSemaphore.get();
-            assert(semaphore != VK_NULL_HANDLE);
-            vk::SemaphoreWaitInfo wait{};
-            wait.setPSemaphores(&semaphore).setSemaphoreCount(1).setValues(submissionValue);
-
-            m_device->waitSemaphores(wait, std::numeric_limits<uint64_t>::max());
-        }
-
-        if (getRHI().getUseTimeStamp())
-        {
-            if (submissionValue != 0)
-            {
-                m_timeStampManager.beginFrame(getNativeDevice(), frameIndex,
-                                              getSourceAdapter(getRHI()).getProperties().limits.timeStampPeriod);
-            }
         }
     }
 

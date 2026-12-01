@@ -177,6 +177,8 @@ namespace TiRHI::Vulkan
 
         TiRHI::Private::DeferredDeletionQueue m_deferredDeletionQueue;
 
+        void waitUntilAccomplish();
+
         bool checkExtensionToEnableValid(const Adapter& adapter, std::vector<AdapterFeatures>& finalFeatures);
 
         bool createDevice(vk::PhysicalDevice physicalDevice, vk::SurfaceKHR surface, const Adapter& adapter,
