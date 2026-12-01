@@ -53,8 +53,6 @@ namespace TiRHI::Vulkan
 
         void endDebugLabel();
 
-        void beginTimeStamp();
-
         bool beginRenderPass(const BeginRenderPass& beginRenderPass, RenderTargets& renderTargets);
 
         void endRenderPass();

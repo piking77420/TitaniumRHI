@@ -119,27 +119,13 @@ namespace TiRHI::Vulkan
 
     void CommandList::beginTimeStamp(std::string_view name)
     {
-        const size_t currentF = getRHI().getCurrentFrame();
-        auto& timeStampContext = Device::Private::getTimeStampContext(getDevice());
-
-        m_timeStamps[currentF].emplace_back().name = std::move(name);
-
-        timeStampContext.startFrameQuery[currentF] = timeStampContext.lastUsedQuery++;
-        timeStampContext.timeStampResults[currentF].push_back(0);
-        getcurrentFrameCmb().writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe,
-                                            timeStampContext.timeStampQueryPoolUnique[currentF].get(),
-                                            timeStampContext.startFrameQuery[currentF]);
+        Device::Private::getTimeStampManager(getDevice()).onNewTimeStamp(getcurrentFrameCmb(), name, getRHI().getCurrentFrame());
     }
 
     void CommandList::endTimeStamp()
     {
-        const size_t currentF = getRHI().getCurrentFrame();
-        auto& timeStampContext = Device::Private::getTimeStampContext(getDevice());
-        timeStampContext.endFrameQuery[currentF] = timeStampContext.lastUsedQuery++;
-        getcurrentFrameCmb().writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe,
-                                            timeStampContext.timeStampQueryPoolUnique[currentF].get(),
-                                            timeStampContext.endFrameQuery[currentF]);
-        timeStampContext.timeStampResults[currentF].push_back(0);
+        Device::Private::getTimeStampManager(getDevice())
+            .onEndTimeStamp(getcurrentFrameCmb(), getRHI().getCurrentFrame());
     }
 
     bool CommandList::beginRenderPass(const BeginRenderPass& beginRenderPass, RenderTargets& renderTargets)

@@ -8,6 +8,7 @@
 #include <Private/DeviceQueueFamily.hpp>
 #include <Private/DescriptorManager.hpp>
 #include <Titanium/Private/DeferredDeletionQueue.hpp>
+#include <Vulkan/Private/TimeStampManager.hpp>
 
 namespace TiRHI::Vulkan
 {
@@ -17,23 +18,7 @@ namespace TiRHI::Vulkan
     class CommandList;
     class AcquiredFrame;
 
-    // TODO PRIVATE HEADER
-    struct TimeStampContext
-    {
-        vk::UniqueQueryPool queryPoolUnique;
-
-        // result of query pool must be continous
-        std::vector<uint64_t> timeStampResults;
-
-        std::vector<TimeStamp> timeStamp;
-    };
-
-    struct TimeStampManager
-    {
-        std::array<TimeStampContext, MaxFramesInFlight> timeStampContexts;
-
-        uint32_t lastUsedQuery = 0;
-    };
+    
 
     struct Allocator
     {
@@ -88,14 +73,9 @@ namespace TiRHI::Vulkan
                 return device.m_commandPool.get();
             }
 
-            static TimeStampContext& getTimeStampContext(Device& device)
+            static Vulkan::Private::TimeStampManager& getTimeStampManager(Device& device)
             {
-                return device.m_timeStamp;
-            }
-
-            static const TimeStampContext& getTimeStampContext(const Device& device)
-            {
-                return device.m_timeStamp;
+                return device.m_timeStampManager;
             }
         };
 
@@ -161,7 +141,7 @@ namespace TiRHI::Vulkan
             return m_dispatch;
         }
 
-        uint64_t getElapsedTime() const;
+        std::vector<TimeStamp> getTimeStamp() const;
 
     private:
         friend Private;
@@ -202,7 +182,7 @@ namespace TiRHI::Vulkan
 
         Allocator m_vmaAllocator;
 
-        TimeStampContext m_timeStamp;
+        Vulkan::Private::TimeStampManager m_timeStampManager;
 
         TiRHI::Private::DeferredDeletionQueue m_deferredDeletionQueue;
 

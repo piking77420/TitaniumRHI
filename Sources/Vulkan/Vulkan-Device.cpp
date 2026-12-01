@@ -210,44 +210,16 @@ namespace TiRHI::Vulkan
         {
             // We want the actual frame index and not the previous index
             // because we want the latest render frame so it's actually the current index
-            // the previous one is index is actually the last recorded ! not render 
+            // the previous one is index is actually the last recorded ! not render
             const uint64_t submissionValue = m_timeLine.nextSubmissionValueFrames[frameIndex];
-            auto& results = m_timeStamp.timeStampResults[frameIndex];
-            const vk::QueryPool pool = m_timeStamp.timeStampQueryPoolUnique[frameIndex].get();
-
             // The frame slot must no longer be used by the GPU.
             assert(submissionValue <= completed);
-            if (pool)
+
+            if (submissionValue != 0)
             {
-                if (submissionValue != 0 && !results.empty())
-                {
-                    const size_t resultSize = results.size();
-                    const size_t typeSize = sizeof(uint64_t);
-                    const vk::Result result = static_cast<vk::Result>(getVolkTable().vkGetQueryPoolResults(
-                        static_cast<VkDevice>(m_device.get()), pool, 0, static_cast<uint32_t>(resultSize),
-                        typeSize * resultSize, results.data(), typeSize, VK_QUERY_RESULT_64_BIT));
-
-                    if (result == vk::Result::eSuccess)
-                    {
-                        const uint64_t elapsed = results[m_timeStamp.endFrameQuery[frameIndex]] -
-                                                 results[m_timeStamp.startFrameQuery[frameIndex]];
-
-                        const double period = getSourceAdapter(getRHI()).getProperties().limits.timeStampPeriod;
-
-                        m_timeStamp.lastElapsedNanoseconds =
-                            static_cast<uint64_t>(static_cast<double>(elapsed) * period);
-                    }
-                    else if (result != vk::Result::eNotReady)
-                    {
-                        VulkanCheckErrorStatus(result);
-                    }
-                }
-
-                m_device->resetQueryPool(pool, 0, MaxTimeStampQueryCount);
+                m_timeStampManager.beginFrame(getNativeDevice(), frameIndex,
+                                              getSourceAdapter(getRHI()).getProperties().limits.timeStampPeriod);
             }
-
-            results.clear();
-            m_timeStamp.lastUsedQuery = 0;
         }
     }
 
@@ -386,6 +358,17 @@ namespace TiRHI::Vulkan
         return *m_synchronisations[getRHI().getCurrentFrame()].inFlightFence;
     }
 
+    std::vector<TimeStamp> Device::getTimeStamp() const
+    {
+        if (!getRHI().getUseTimeStamp())
+        {
+            return {};
+        }
+
+        return m_timeStampManager.collect(getRHI().getCurrentFrame());
+    }
+
+
     bool Device::initVolkTable()
     {
         if (!m_device)
@@ -445,34 +428,7 @@ namespace TiRHI::Vulkan
             return true;
         }
 
-        vk::QueryPoolCreateInfo vkQueryPoolCreateInfo = {};
-        vkQueryPoolCreateInfo.setQueryType(vk::QueryType::eTimestamp).setQueryCount(MaxTimeStampQueryCount);
-
-        for (size_t i = 0; i < getRHI().getFrameInFlight(); i++)
-        {
-            auto& pool = m_timeStamp.timeStampQueryPoolUnique.emplace_back(
-                m_device->createQueryPoolUnique(vkQueryPoolCreateInfo));
-            if (!pool)
-                return false;
-
-           m_device->resetQueryPool(pool.get(), 0, MaxTimeStampQueryCount);
-
-            vk::DebugUtilsObjectNameInfoEXT nameInfo{};
-            const std::string name = std::string("timeStampQueryPool ") + std::to_string(i);
-            nameInfo.objectType = vk::ObjectType::eQueryPool;
-            nameInfo.objectHandle =
-                reinterpret_cast<uint64_t>(static_cast<VkQueryPool>(m_timeStamp.timeStampQueryPoolUnique[i].get()));
-            nameInfo.pObjectName = name.data();
-
-           getNativeDevice().setDebugUtilsObjectNameEXT(nameInfo);
-        }
-
-        return true;
-    }
-
-    uint64_t Device::getElapsedTime() const
-    {
-        return m_timeStamp.lastElapsedNanoseconds;
+        return m_timeStampManager.build(getNativeDevice(), getRHI().getFrameInFlight(), "TimeStampPool");
     }
 
     uint64_t Device::Private::getNextSubmissionValue(const Device& device)
