@@ -7,9 +7,9 @@
 
 namespace TiRHI::DirectX12
 {
-    std::vector<Adapter::Features> getAdapterFeatures(ID3D12Device* device)
+    std::vector<AdapterFeatures> getAdapterFeatures(ID3D12Device* device)
     {
-        std::vector<Adapter::Features> features;
+        std::vector<AdapterFeatures> features;
 
         D3D12_FEATURE_DATA_D3D12_OPTIONS5 options5{};
 
@@ -17,12 +17,12 @@ namespace TiRHI::DirectX12
         {
             if (options5.RaytracingTier >= D3D12_RAYTRACING_TIER_1_0)
             {
-                features.push_back(Adapter::Features::RayTracingPipeline);
+                features.push_back(AdapterFeatures::RayTracingPipeline);
             }
 
             if (options5.RaytracingTier >= D3D12_RAYTRACING_TIER_1_1)
             {
-                features.push_back(Adapter::Features::RayQuery);
+                features.push_back(AdapterFeatures::RayQuery);
             }
         }
 
@@ -32,7 +32,7 @@ namespace TiRHI::DirectX12
         {
             if (options7.MeshShaderTier != D3D12_MESH_SHADER_TIER_NOT_SUPPORTED)
             {
-                features.push_back(Adapter::Features::MeshShader);
+                features.push_back(AdapterFeatures::MeshShader);
             }
         }
 

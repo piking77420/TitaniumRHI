@@ -26,12 +26,11 @@ namespace TiRHI::Vulkan
 
     bool DescriptorSet::build()
     {
-        TiRHI::Vulkan::Private::DescriporManager& descriporManager =
-            Device::Private::getDescriptorManager(getDevice());
+        TiRHI::Vulkan::Private::DescriporManager& descriporManager = Device::Private::getDescriptorManager(getDevice());
 
         const std::optional<TiRHI::Vulkan::Private::DescriptorSetHandle> handle =
             descriporManager.allocAndWriteDescriptors(getDevice().getNativeDevice(), getBindingsLayout(),
-                                                          getNbrOfDescriptorSet());
+                                                      getRHI().getFrameInFlight());
         if (!handle)
             return false;
 
@@ -39,7 +38,8 @@ namespace TiRHI::Vulkan
         {
             vk::DebugUtilsObjectNameInfoEXT nameInfo{};
             nameInfo.objectType = vk::ObjectType::eDescriptorSet;
-            nameInfo.objectHandle = reinterpret_cast<uint64_t>(static_cast<VkDescriptorSet>(handle->descriptorSets[i].descriptorSet));
+            nameInfo.objectHandle =
+                reinterpret_cast<uint64_t>(static_cast<VkDescriptorSet>(handle->descriptorSets[i].descriptorSet));
             nameInfo.pObjectName = getName().data();
 
             getDevice().getNativeDevice().setDebugUtilsObjectNameEXT(nameInfo);
@@ -53,7 +53,6 @@ namespace TiRHI::Vulkan
     {
         // TODO defreed destroy
         auto& defferedDeleteQueue = Device::Private::getDeferredDeletionQueue(getDevice());
-     
 
         if (m_handle.descriptorCount > 0)
         {
@@ -70,14 +69,8 @@ namespace TiRHI::Vulkan
             if (areEqual)
             {
                 defferedDeleteQueue.retire(
-                    lastFrameUsed,
-                                           [descriptorM = &descriporManager, layout = getBindingsLayout(),
-                                            handle = std::move(m_handle)]() mutable
-                    {
-                        descriptorM->release(layout, handle);
-
-                    });
-
+                    lastFrameUsed, [descriptorM = &descriporManager, layout = getBindingsLayout(),
+                                    handle = std::move(m_handle)]() mutable { descriptorM->release(layout, handle); });
             }
             else
             {
@@ -91,29 +84,10 @@ namespace TiRHI::Vulkan
                     defferedDeleteQueue.retire(m_handle.descriptorSets[i].getLastFrameUsed(),
                                                [descriptorM = &descriporManager, layout = getBindingsLayout(),
                                                 handle = std::move(m_handle)]() mutable
-                                               {
-                                                   descriptorM->release(layout, handle);
-                                               });
+                                               { descriptorM->release(layout, handle); });
                 }
             }
-
         }
-    }
-
-    size_t DescriptorSet::getNbrOfDescriptorSet()
-    {
-        switch (getDescriptorSetType())
-        {
-        case DescriptorSetType::Dynamic:
-            return getRHI().getFrameInFlight();
-        case DescriptorSetType::Immutable:
-            return 1;
-        default:
-            RHI_LOG_ERROR(std::format(L"Unknow DescriptorSetType {}", getNameW()), Api);
-            break;
-        }
-
-        return 0;
     }
 
     vk::DescriptorSet DescriptorSet::getDescriptorSetFrame() const
@@ -121,18 +95,7 @@ namespace TiRHI::Vulkan
         if (m_handle.descriptorCount == 0)
             return {};
 
-        switch (getDescriptorSetType())
-        {
-        case DescriptorSetType::Dynamic:
-            return m_handle.descriptorSets[getRHI().getCurrentFrame()].descriptorSet;
-        case DescriptorSetType::Immutable:
-            return m_handle.descriptorSets[0].descriptorSet;
-        default:
-            RHI_LOG_ERROR(std::format(L"Unknow DescriptorSetType {}", getNameW()), Api);
-            break;
-        }
-
-        return {};
+        return m_handle.descriptorSets[getRHI().getCurrentFrame()].descriptorSet;
     }
 
     std::uint64_t DescriptorSet::getLastFrameUsed(uint32_t frameIndex) const noexcept

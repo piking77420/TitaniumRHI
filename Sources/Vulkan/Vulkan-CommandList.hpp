@@ -17,7 +17,7 @@ namespace TiRHI::Vulkan
     class Device;
     class RenderPassDescriptor;
     class GraphicPipeline;
-    class ComputePipeline;
+    class ComputePipeline;  
     class DescriptorSet;
     class Sampler;
     using TrackedResource =
@@ -44,6 +44,10 @@ namespace TiRHI::Vulkan
         bool beginRecord();
 
         bool endRecord();
+
+        void beginTimeStamp(std::string_view name);
+
+        void endTimeStamp();
 
         void beginDebugLabel(std::string_view name, std::optional<std::span<const float, 4>> color = {});
 
@@ -103,6 +107,8 @@ namespace TiRHI::Vulkan
         } m_vulkanStorage;
 
         std::array<uint64_t, MaxFramesInFlight> m_lastSubmitedFrames;
+
+        std::array<std::vector<TimeStamp>, MaxFramesInFlight> m_timeStamps;
 
         static vk::ImageMemoryBarrier makeImageBarrier(Texture& texture, ResourceState current, ResourceState target);
 

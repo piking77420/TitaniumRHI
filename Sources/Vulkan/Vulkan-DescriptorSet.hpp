@@ -54,7 +54,7 @@ namespace TiRHI::Vulkan
 
         bool build();
 
-        std::uint64_t getLastFrameUsed(uint32_t frameIndex) const noexcept;
+        uint64_t getLastFrameUsed(uint32_t frameIndex) const noexcept;
 
         DescriptorSet& setLastFrameUsed(uint64_t value, uint32_t frameIndex) noexcept;
 
@@ -64,8 +64,6 @@ namespace TiRHI::Vulkan
         TiRHI::Vulkan::Private::DescriptorSetHandle m_handle{};
 
         void reset();
-
-        size_t getNbrOfDescriptorSet();
 
         vk::DescriptorSet getDescriptorSetFrame() const;
     };

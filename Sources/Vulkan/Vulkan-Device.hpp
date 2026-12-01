@@ -8,6 +8,7 @@
 #include <Private/DeviceQueueFamily.hpp>
 #include <Private/DescriptorManager.hpp>
 #include <Titanium/Private/DeferredDeletionQueue.hpp>
+#include <Vulkan/Private/TimeStampManager.hpp>
 
 namespace TiRHI::Vulkan
 {
@@ -16,6 +17,8 @@ namespace TiRHI::Vulkan
     class Surface;
     class CommandList;
     class AcquiredFrame;
+
+    
 
     struct Allocator
     {
@@ -68,6 +71,11 @@ namespace TiRHI::Vulkan
             static vk::CommandPool getDefaultCommandPool(Device& device)
             {
                 return device.m_commandPool.get();
+            }
+
+            static Vulkan::Private::TimeStampManager& getTimeStampManager(Device& device)
+            {
+                return device.m_timeStampManager;
             }
         };
 
@@ -133,6 +141,8 @@ namespace TiRHI::Vulkan
             return m_dispatch;
         }
 
+        std::vector<TimeStamp> getTimeStamp() const;
+
     private:
         friend Private;
 
@@ -172,12 +182,14 @@ namespace TiRHI::Vulkan
 
         Allocator m_vmaAllocator;
 
+        Vulkan::Private::TimeStampManager m_timeStampManager;
+
         TiRHI::Private::DeferredDeletionQueue m_deferredDeletionQueue;
 
-        bool checkExtensionToEnableValid(const Adapter& adapter, std::vector<Adapter::Features>& finalFeatures);
+        bool checkExtensionToEnableValid(const Adapter& adapter, std::vector<AdapterFeatures>& finalFeatures);
 
         bool createDevice(vk::PhysicalDevice physicalDevice, vk::SurfaceKHR surface, const Adapter& adapter,
-                          const std::vector<Adapter::Features>& featuresToEnable);
+                          const std::vector<AdapterFeatures>& featuresToEnable);
 
         bool createSynchronisationPrimitives();
 
@@ -186,6 +198,8 @@ namespace TiRHI::Vulkan
         bool initVmaAllocator(Vulkan::Instance& instance);
 
         bool initCommandPool();
+
+        bool initQueryPool();
     };
 
 } // namespace TiRHI::Vulkan

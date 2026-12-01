@@ -82,6 +82,7 @@ namespace TiRHI::Vulkan
         getcurrentFrameCmb().reset();
         getcurrentFrameCmb().begin(beginInfo);
         m_trackedResources.clear();
+
         return true;
     }
 
@@ -114,6 +115,17 @@ namespace TiRHI::Vulkan
             return;
 
         getcurrentFrameCmb().endDebugUtilsLabelEXT();
+    }
+
+    void CommandList::beginTimeStamp(std::string_view name)
+    {
+        Device::Private::getTimeStampManager(getDevice()).onNewTimeStamp(getcurrentFrameCmb(), name, getRHI().getCurrentFrame());
+    }
+
+    void CommandList::endTimeStamp()
+    {
+        Device::Private::getTimeStampManager(getDevice())
+            .onEndTimeStamp(getcurrentFrameCmb(), getRHI().getCurrentFrame());
     }
 
     bool CommandList::beginRenderPass(const BeginRenderPass& beginRenderPass, RenderTargets& renderTargets)
@@ -291,7 +303,6 @@ namespace TiRHI::Vulkan
 
         std::array<vk::DescriptorSet, 1> vkDescriporSet = {
             DescriptorSet::Private::getDescriptorSetFrame(descriptorSet)};
-
         std::visit(overloads{[](std::monostate) { ; },
                              [&](const GraphicPipeline* pipeline)
                              {

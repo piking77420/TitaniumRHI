@@ -463,7 +463,7 @@ namespace TiRHI::DirectX12
     {
         auto feat = getFeaturesEnable();
         const bool isSupported =
-            std::ranges::find(getFeaturesEnable(), TiRHI::Adapter::Features::DrawIndirect) != feat.end();
+            std::ranges::find(getFeaturesEnable(), TiRHI::AdapterFeatures::DrawIndirect) != feat.end();
         if (!isSupported)
             return false;
 

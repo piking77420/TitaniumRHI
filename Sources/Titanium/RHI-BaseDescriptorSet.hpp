@@ -155,7 +155,6 @@ namespace TiRHI
         BaseDescriptorSet(BaseDescriptorSet&& other) noexcept
             : Object<T, TDevice>(std::move(other))
             , m_bindingsLayout(std::exchange(other.m_bindingsLayout, {}))
-            , m_descriptorSetType(std::exchange(other.m_descriptorSetType, {}))
             , m_isDirty(std::exchange(other.m_isDirty, {}))
         {
         }
@@ -166,7 +165,6 @@ namespace TiRHI
                 return *this;
             Object<T, TDevice>::operator=(std::move(other));
             m_bindingsLayout = std::exchange(other.m_bindingsLayout, {});
-            m_descriptorSetType = std::exchange(other.m_descriptorSetType, {});
             m_isDirty = std::exchange(other.m_isDirty, {});
 
             return *this;
@@ -267,39 +265,6 @@ namespace TiRHI
             return static_cast<T&>(*this);
         };
 
-        DescriptorSetType getDescriptorSetType() const
-        {
-            return m_descriptorSetType;
-        }
-
-        T& setDescriptorType(DescriptorSetType descriptorSetType)
-        {
-            m_descriptorSetType = descriptorSetType;
-            return static_cast<T&>(*this);
-        }
-
-        bool updateSampledTexture(Texture* texture, Sampler* sampler, uint32_t index)
-        {
-            if (!texture || !sampler)
-            {
-                RHI_LOG_ERROR(std::format(L"{} invalid param", this->getNameW()), Object::DerivedRhiApi);
-                return false;
-            }
-
-            if (!onUpdateBindingCheck())
-                return false;
-
-            if (!std::holds_alternative<SampledTexture>(m_bindingsLayout.bindings[index]))
-            {
-                return false;
-            }
-            SampledTexture& sampledTexture = std::get<SampledTexture>(m_bindingsLayout.bindings[index]);
-            sampledTexture.texture = texture;
-            sampledTexture.sampler = sampler;
-
-            return true;
-        }
-
         const BindingsLayout& getBindingsLayout() const
         {
             return m_bindingsLayout;
@@ -308,21 +273,7 @@ namespace TiRHI
     private:
         BindingsLayout m_bindingsLayout;
 
-        DescriptorSetType m_descriptorSetType = DescriptorSetType::Dynamic;
-
         bool m_isDirty = false;
-
-        bool onUpdateBindingCheck()
-        {
-            if (m_descriptorSetType != DescriptorSetType::Dynamic)
-            {
-                RHI_LOG_ERROR(std::format(L"{} you cannot update an Immutable descriptor set", this->getNameW()),
-                              Object::DerivedRhiApi);
-                return false;
-            }
-
-            return true;
-        }
     };
 
 } // namespace TiRHI

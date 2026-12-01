@@ -70,6 +70,9 @@ namespace TiRHI::Vulkan
     AcquiredFrame SwapChain::acquireNextImage()
     {
         // TODO CHECK IF SUBOTIMAL
+        // TODO MAY MOVE ACQUIRE IMAGE AT THE END 
+        // AFTER ALL we can record a frame before submiting
+        // the latest call shoudl be juste before submit
         {
             const vk::ResultValue<uint32_t> result = getDevice().getNativeDevice().acquireNextImageKHR(
                 m_swapchain.get(), std::numeric_limits<uint64_t>::max(), getNativeImageAvailableSemaphore());

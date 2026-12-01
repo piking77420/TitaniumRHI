@@ -111,6 +111,21 @@ namespace TiRHI
     };
     IMPLEMENT_TO_STRING_TITANIUM(RhiApi, RHI_API_LIST)
 
+#define RHI_ADAPTER_FEATURES_LIST(X)                                                                         \
+    X(None)                                                                                               \
+    X(DrawIndirect)                                                                                          \
+    X(RayQuery)                                                                                              \
+    X(RayTracingPipeline)                                                                                    \
+    X(MeshShader)                                                                                            \
+
+    enum struct AdapterFeatures : uint64_t
+    {
+#define X(name) name,
+        RHI_ADAPTER_FEATURES_LIST(X)
+#undef X
+    };
+    IMPLEMENT_TO_STRING_TITANIUM(AdapterFeatures, RHI_ADAPTER_FEATURES_LIST)
+
 #define RHI_FORMAT_LIST(X)                                                                                             \
     X(R8UNorm)                                                                                                         \
     X(R8G8UNorm)                                                                                                       \
@@ -623,34 +638,6 @@ namespace TiRHI
 
     IMPLEMENT_TO_STRING_TITANIUM(CompareOp, RHI_COMPARE_OP_LIST)
 
-    // TODO TO DELETE
-#define RHI_DESCRIPTOR_TYPE_LIST(X)                                                                                    \
-    X(UniformBuffer)                                                                                                   \
-    X(StorageBuffer)                                                                                                   \
-    X(SampledTexture)                                                                                                  \
-    X(StorageTexture)
-
-    enum class BufferType
-    {
-#define X(name) name,
-        RHI_DESCRIPTOR_TYPE_LIST(X)
-#undef X
-    };
-    IMPLEMENT_TO_STRING_TITANIUM(BufferType, RHI_DESCRIPTOR_TYPE_LIST)
-
-#define RHI_DESCRIPTOR_SET_TYPE_LIST(X)                                                                                \
-    X(Dynamic)                                                                                                         \
-    X(Immutable)
-
-    // TODO to remove
-    enum class DescriptorSetType
-    {
-#define X(name) name,
-        RHI_DESCRIPTOR_SET_TYPE_LIST(X)
-#undef X
-    };
-    IMPLEMENT_TO_STRING_TITANIUM(DescriptorSetType, RHI_DESCRIPTOR_SET_TYPE_LIST)
-
 #define RHI_TEXTURE_FLAG_LIST(X)                                                                                       \
     X(None, 0)                                                                                                         \
     X(ShaderResource, 1u << 0)                                                                                         \
@@ -712,7 +699,7 @@ namespace TiRHI
     X(CopyDestination, 1u << 7)                                                                                        \
     X(UnorderedAccess, 1u << 8)
 
-    enum struct BufferUsage : uint8_t
+    enum struct BufferUsage : uint16_t
     {
 #define X(name, value) name = value,
         RHI_BUFFER_USAGE_FLAG_LIST(X)
@@ -734,6 +721,15 @@ namespace TiRHI
     };
 
     IMPLEMENT_TO_STRING_TITANIUM(BufferUpdateMode, RHI_BUFFER_UPDATE_MODE_LIST)
+
+    struct TimeStamp
+    {
+        std::string name;
+        uint64_t start;
+        uint64_t end;
+        uint64_t elapsed;
+        float timeInNanoSecond;
+    };
 
     struct PushConstant
     {
@@ -842,9 +838,10 @@ namespace TiRHI
 
     struct RhiCreate
     {
-        bool useDebugLabel = false;
-        size_t frameInFlight = 2;
         LogCallBackSignature logCallback;
+        size_t frameInFlight = 2;
+        bool useDebugLabel = false;
+        bool useTimeStamp = false;
     };
 
     using WindowHandle = void*;
@@ -867,7 +864,6 @@ namespace TiRHI
     }
 
     constexpr size_t MaxFramesInFlight = 3;
-
 } // namespace TiRHI
 
 #endif // TITANIUM_RHI_TYPES_H
