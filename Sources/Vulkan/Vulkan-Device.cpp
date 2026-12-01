@@ -96,6 +96,42 @@ namespace TiRHI::Vulkan
         m_dispatch.vkDeviceWaitIdle(static_cast<VkDevice>(m_device.get()));
     }
 
+    void Device::beginFrame()
+    {
+        waitUntilAccomplish();
+
+        if (getRHI().getUseTimeStamp())
+        {
+            const size_t frameIndex = getRHI().getCurrentFrame();
+            const uint64_t submissionValue = m_timeLine.nextSubmissionValueFrames[frameIndex];
+            if (submissionValue != 0)
+            {
+                m_timeStampManager.beginFrame(getNativeDevice(), frameIndex,
+                                              getSourceAdapter(getRHI()).getProperties().limits.timeStampPeriod);
+            }
+        }
+    }
+
+    void Device::waitUntilAccomplish()
+    {
+        const uint64_t submissionValue = m_timeLine.nextSubmissionValueFrames[getRHI().getCurrentFrame()];
+        uint64_t completed = m_device->getSemaphoreCounterValue(m_timeLine.timeLineSemaphore.get());
+        m_deferredDeletionQueue.collect(completed);
+
+        while (completed < submissionValue)
+        {
+            completed = m_device->getSemaphoreCounterValue(m_timeLine.timeLineSemaphore.get());
+            m_deferredDeletionQueue.collect(completed);
+            vk::Semaphore semaphore = m_timeLine.timeLineSemaphore.get();
+            assert(semaphore != VK_NULL_HANDLE);
+            vk::SemaphoreWaitInfo wait{};
+            wait.setPSemaphores(&semaphore).setSemaphoreCount(1).setValues(submissionValue);
+
+            static constexpr uint64_t frameTickOptimal = 16.6666f * 1e6f;  
+            m_device->waitSemaphores(wait, frameTickOptimal);
+        }
+    }
+
     void Device::submitPresent(std::span<const SubmitPresentDesc> submitPresentDesc)
     {
         if (submitPresentDesc.empty())
@@ -164,14 +200,7 @@ namespace TiRHI::Vulkan
         timelineInfo.setSignalSemaphoreValues(signalValues);
         submitInfos.back().setSignalSemaphores(last.signalSemaphores).setPNext(&timelineInfo);
 
-        // reset fence
-        {
-            std::array fences = {getNativeInFlightFence()};
-            const VkFence* vkFences = reinterpret_cast<const VkFence*>(fences.data());
-            const uint32_t fencesCount = static_cast<uint32_t>(fences.size());
-            m_dispatch.vkResetFences(m_device.get(), fencesCount, vkFences);
-        }
-        getNativeGraphicQueue().submit(submitInfos, getNativeInFlightFence());
+        getNativeGraphicQueue().submit(submitInfos);
         for (const SubmitPresentDesc& submitPresentDesc : submitPresentDesc)
         {
             if (submitPresentDesc.commandList)
@@ -189,37 +218,6 @@ namespace TiRHI::Vulkan
 
             const vk::Result result = m_presentQueue.presentKHR(presentInfo);
             VulkanCheckErrorStatus(result);
-        }
-    }
-
-    void Device::beginFrame()
-    {
-        std::array fences = {getNativeInFlightFence()};
-        const VkFence* vkFences = reinterpret_cast<const VkFence*>(fences.data());
-        const uint32_t fencesCount = static_cast<uint32_t>(fences.size());
-
-        m_dispatch.vkWaitForFences(m_device.get(), fencesCount, vkFences, vk::True,
-                                   std::numeric_limits<uint64_t>::max());
-
-        
-        const uint64_t completed = m_device->getSemaphoreCounterValue(m_timeLine.timeLineSemaphore.get());
-        m_deferredDeletionQueue.collect(completed);
-
-        const size_t frameIndex = getRHI().getCurrentFrame();
-        if (getRHI().getUseTimeStamp())
-        {
-            // We want the actual frame index and not the previous index
-            // because we want the latest render frame so it's actually the current index
-            // the previous one is index is actually the last recorded ! not render
-            const uint64_t submissionValue = m_timeLine.nextSubmissionValueFrames[frameIndex];
-            // The frame slot must no longer be used by the GPU.
-            assert(submissionValue <= completed);
-
-            if (submissionValue != 0)
-            {
-                m_timeStampManager.beginFrame(getNativeDevice(), frameIndex,
-                                              getSourceAdapter(getRHI()).getProperties().limits.timeStampPeriod);
-            }
         }
     }
 
@@ -329,19 +327,6 @@ namespace TiRHI::Vulkan
 
     bool Device::createSynchronisationPrimitives()
     {
-        m_synchronisations.resize(getRHI().getFrameInFlight());
-        vk::FenceCreateInfo fenceCreateInfo{};
-        fenceCreateInfo.flags = vk::FenceCreateFlagBits::eSignaled;
-
-        bool isOk = true;
-        for (size_t i = 0; i < m_synchronisations.size(); i++)
-        {
-            Synchronisation& s = m_synchronisations[i];
-            s.inFlightFence = m_device->createFenceUnique(fenceCreateInfo);
-            isOk &= s.inFlightFence.get() != VK_NULL_HANDLE;
-        }
-
-        //
         vk::SemaphoreTypeCreateInfo typeInfo{};
         typeInfo.setSemaphoreType(vk::SemaphoreType::eTimeline).setInitialValue(0);
 
@@ -350,12 +335,7 @@ namespace TiRHI::Vulkan
         m_timeLine.timeLineSemaphore = m_device->createSemaphoreUnique(createInfo);
         m_timeLine.nextSubmissionValueFrames.fill(0);
 
-        return isOk && m_timeLine.timeLineSemaphore;
-    }
-
-    vk::Fence Device::getNativeInFlightFence() const
-    {
-        return *m_synchronisations[getRHI().getCurrentFrame()].inFlightFence;
+        return m_timeLine.timeLineSemaphore.get() != VK_NULL_HANDLE;
     }
 
     std::vector<TimeStamp> Device::getTimeStamp() const

@@ -83,18 +83,6 @@ namespace TiRHI::Vulkan
                 return AcquiredFrame(false);
         }
 
-        { // handle out of order swap chain
-            if (m_imageCount > getDevice().getRHI().getFrameInFlight() &&
-                (m_synchronisations[m_imageIndex].imageInFlight != VK_NULL_HANDLE) &&
-                m_synchronisations[m_imageIndex].imageInFlight != getDevice().getNativeInFlightFence())
-            {
-                vk::Result result = getDevice().getNativeDevice().waitForFences(
-                    m_synchronisations[m_imageIndex].imageInFlight, vk::True, std::numeric_limits<uint64_t>::max());
-                VulkanCheckErrorStatus(result);
-            }
-            m_synchronisations[m_imageIndex].imageInFlight = getDevice().getNativeInFlightFence();
-        }
-
         AcquiredFrame acquiredFrame(true);
 
         // clang-format off

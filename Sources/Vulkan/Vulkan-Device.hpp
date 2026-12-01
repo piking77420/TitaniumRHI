@@ -134,8 +134,6 @@ namespace TiRHI::Vulkan
             return m_physicalDevice;
         }
 
-        vk::Fence getNativeInFlightFence() const;
-
         const VolkDeviceTable& getVolkTable() const
         {
             return m_dispatch;
@@ -160,14 +158,7 @@ namespace TiRHI::Vulkan
 
         uint32_t m_presentQueueIndex = 0;
 
-        vk::UniqueCommandPool m_commandPool;
-
-        struct Synchronisation
-        {
-            vk::UniqueFence inFlightFence;
-        };
-
-        std::vector<Synchronisation> m_synchronisations;
+        vk::UniqueCommandPool m_commandPool;    
 
         struct TimeLine
         {
@@ -185,6 +176,8 @@ namespace TiRHI::Vulkan
         Vulkan::Private::TimeStampManager m_timeStampManager;
 
         TiRHI::Private::DeferredDeletionQueue m_deferredDeletionQueue;
+
+        void waitUntilAccomplish();
 
         bool checkExtensionToEnableValid(const Adapter& adapter, std::vector<AdapterFeatures>& finalFeatures);
 

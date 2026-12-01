@@ -67,7 +67,6 @@ namespace TiRHI::Vulkan
         {
             vk::UniqueSemaphore imageAvailableSemaphore;
             vk::UniqueSemaphore renderFinishedSemaphore;
-            vk::Fence imageInFlight;
         };
 
         std::vector<Synchronisation> m_synchronisations;
