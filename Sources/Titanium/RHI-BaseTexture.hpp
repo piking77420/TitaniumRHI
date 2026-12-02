@@ -42,6 +42,17 @@ namespace TiRHI
             return static_cast<T&>(*this);
         }
 
+        uint32_t getLevel() const noexcept
+        {
+            return m_level;
+        }
+
+        T& setLevel(uint32_t level)
+        {
+            m_level = level;
+            return static_cast<T&>(*this);
+        }
+
         TextureType getType() const noexcept
         {
             return m_type;
@@ -103,6 +114,8 @@ namespace TiRHI
         uint32_t m_width = 0;
 
         uint32_t m_height = 0;
+
+        uint32_t m_level = 1;
 
         TextureType m_type = TextureType::Texture2D;
 

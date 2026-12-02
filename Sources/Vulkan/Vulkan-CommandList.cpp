@@ -12,6 +12,8 @@
 #include <Vulkan/Private/Transition.hpp>
 #include <Vulkan/Private/RHIToVulkan.hpp>
 #include <Vulkan/Private/StaginBuffer.hpp>
+#include <Vulkan/Vulkan-CommandList.hpp>
+#include <Vulkan/Private/MipMap.hpp>
 
 namespace TiRHI::Vulkan
 {
@@ -119,7 +121,8 @@ namespace TiRHI::Vulkan
 
     void CommandList::beginTimeStamp(std::string_view name)
     {
-        Device::Private::getTimeStampManager(getDevice()).onNewTimeStamp(getcurrentFrameCmb(), name, getRHI().getCurrentFrame());
+        Device::Private::getTimeStampManager(getDevice())
+            .onNewTimeStamp(getcurrentFrameCmb(), name, getRHI().getCurrentFrame());
     }
 
     void CommandList::endTimeStamp()
@@ -260,12 +263,12 @@ namespace TiRHI::Vulkan
 
         getcurrentFrameCmb().setScissor(0, scissor);
     }
-
+    // TODO refactor
     void CommandList::transitionResource(Texture& texture, const ResourceState state)
     {
-        if (state != ResourceState::Undefined)
+        const ResourceState currentState = texture.getState();
+        if (state != ResourceState::Undefined && Vulkan::Private::requiresBarrier(currentState, state))
         {
-            const ResourceState currentState = texture.getState();
             if (Texture::Private::getImage(texture) == VK_NULL_HANDLE) [[unlikely]]
                 return;
 
@@ -288,15 +291,15 @@ namespace TiRHI::Vulkan
 
     void CommandList::transitionResource(Buffer& buffer, ResourceState state)
     {
-        if (state != ResourceState::Undefined)
+        if (buffer.getVkBufferFrame() == VK_NULL_HANDLE) [[unlikely]]
         {
-            const ResourceState currentState = buffer.getState();
+            RHI_LOG_ERROR(L"Cannot transition buffer: the Vulkan buffer handle is null.", Api);
+            return;
+        }
 
-            if (buffer.getVkBufferFrame() == VK_NULL_HANDLE) [[unlikely]]
-            {
-                RHI_LOG_ERROR(L"Cannot transition buffer: the Vulkan buffer handle is null.", Api);
-                return;
-            }
+        const ResourceState currentState = buffer.getState();
+        if (state != ResourceState::Undefined && Vulkan::Private::requiresBarrier(currentState, state))
+        {
 
             if (!isValidBufferState(state))
             {
@@ -568,6 +571,15 @@ namespace TiRHI::Vulkan
         trackResource(texture);
     }
 
+    void CommandList::generateMipmaps(Texture& texture, ResourceState stateAfterOp)
+    {
+        assert(texture.getState() == ResourceState::CopySource);
+
+        Vulkan::Private::generateMipMap(texture, getDevice().getNativePhysicalDevice(), getcurrentFrameCmb(),
+                                        texture.getWidth(), texture.getHeight(), texture.getLevel());
+        trackResource(texture);
+    }
+
     void CommandList::uploadBuffer(Buffer& buffer, uint64_t offset, std::span<const std::byte> data)
     {
         if (!buffer) [[unlikely]]
@@ -725,7 +737,7 @@ namespace TiRHI::Vulkan
     {
         m_trackedResources.emplace_back(&renderTargets);
 
-            // set submitted value
+        // set submitted value
         for (Texture* texture : renderTargets.getColorAttachements())
         {
             if (texture)

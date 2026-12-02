@@ -17,7 +17,7 @@ namespace TiRHI::Vulkan
     class Device;
     class RenderPassDescriptor;
     class GraphicPipeline;
-    class ComputePipeline;  
+    class ComputePipeline;
     class DescriptorSet;
     class Sampler;
     using TrackedResource =
@@ -93,6 +93,8 @@ namespace TiRHI::Vulkan
         void pushConstant(void* data, uint32_t size);
 
         void upload2d(Texture& texture, std::span<const std::byte> data);
+
+        void generateMipmaps(Texture& texture, ResourceState stateAfterOp);
 
         void uploadBuffer(Buffer& buffer, uint64_t offset, std::span<const std::byte> data);
 

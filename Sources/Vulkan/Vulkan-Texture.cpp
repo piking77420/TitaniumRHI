@@ -46,7 +46,7 @@ namespace TiRHI::Vulkan
         vk::ImageCreateInfo imageCreateInfo{};
         imageCreateInfo.setImageType(vk::ImageType::e2D)
             .setExtent(vk::Extent3D{m_width, m_height, 1})
-            .setMipLevels(1)
+            .setMipLevels(getLevel())
             .setArrayLayers(1)
             .setFormat(Vulkan::Private::toVulkan(getFormat()))
             .setSamples(vk::SampleCountFlagBits::e1)
@@ -61,9 +61,9 @@ namespace TiRHI::Vulkan
 
         const VkImageCreateInfo nativeInfo = static_cast<VkImageCreateInfo>(imageCreateInfo);
 
-        const vk::Result result =
-            static_cast<vk::Result>(vmaCreateImage(Device::Private::getAllocator(getDevice()), &nativeInfo, &allocationInfo,
-                                                   reinterpret_cast<VkImage*>(&m_image), &m_allocation, nullptr));
+        const vk::Result result = static_cast<vk::Result>(
+            vmaCreateImage(Device::Private::getAllocator(getDevice()), &nativeInfo, &allocationInfo,
+                           reinterpret_cast<VkImage*>(&m_image), &m_allocation, nullptr));
 
         if (result != vk::Result::eSuccess)
         {
@@ -143,7 +143,7 @@ namespace TiRHI::Vulkan
 
             deferredDeletionQueue.retire(
                 getLastFrameUsed(), [allocator = Device::Private::getAllocator(getDevice()), image = std::move(m_image),
-                                    allocation = std::move(m_allocation), view = std::move(m_uniqueView)]()
+                                     allocation = std::move(m_allocation), view = std::move(m_uniqueView)]()
                 { vmaDestroyImage(allocator, static_cast<VkImage>(image), allocation); });
         }
         else
