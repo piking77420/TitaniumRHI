@@ -95,6 +95,8 @@ namespace TiRHI::DirectX12
 
         bool isSupportingCompute() const;
 
+        std::vector<TimeStamp> getTimeStamp() const;
+
         MComPtr<ID3D12Device> getNativeDevice() const
         {
             return m_device;

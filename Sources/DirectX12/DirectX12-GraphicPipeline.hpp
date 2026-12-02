@@ -17,9 +17,11 @@ namespace TiRHI::DirectX12
     class RHI;
     class Device;
     class RenderPassDescriptor;
+    class RenderTargets;
 
-    class GraphicPipeline : public BaseGraphicPipeline<GraphicPipeline, Device, DescriptorSet, RenderPassDescriptor>,
-                            public TiRHI::Private::FrameTracked<GraphicPipeline>
+    class GraphicPipeline
+        : public BaseGraphicPipeline<GraphicPipeline, Device, DescriptorSet, RenderPassDescriptor, RenderTargets>,
+          public TiRHI::Private::FrameTracked<GraphicPipeline>
     {
     public:
         static constexpr TiRHI::RhiApi Api = RhiApi::DirectX12;

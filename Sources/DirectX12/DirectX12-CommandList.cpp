@@ -151,6 +151,14 @@ namespace TiRHI::DirectX12
 #endif // defined(TITANIUM_USE_PIX)
     }
 
+    void CommandList::beginTimeStamp(std::string_view name)
+    {
+    }
+
+    void CommandList::endTimeStamp()
+    {
+    }
+
     bool CommandList::beginRenderPass(const BeginRenderPass& beginRenderPass, RenderTargets& renderTargets)
     {
         if (!onBeginRenderPass(beginRenderPass, renderTargets))

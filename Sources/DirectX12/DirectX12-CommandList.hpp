@@ -52,6 +52,10 @@ namespace TiRHI::DirectX12
 
         void endDebugLabel();
 
+        void beginTimeStamp(std::string_view name);
+
+        void endTimeStamp();
+
         bool beginRenderPass(const BeginRenderPass& beginRenderPass, RenderTargets& renderTargets);
 
         void endRenderPass();
