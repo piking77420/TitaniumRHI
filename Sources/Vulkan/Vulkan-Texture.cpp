@@ -114,6 +114,7 @@ namespace TiRHI::Vulkan
     bool Texture::build(vk::Image image, Format format)
     {
         m_image = image;
+        setFormat(format);
 
         vk::ImageViewCreateInfo viewInfo{};
 

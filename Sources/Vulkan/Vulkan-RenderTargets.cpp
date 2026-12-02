@@ -12,15 +12,22 @@ namespace TiRHI::Vulkan
     RenderTargets::~RenderTargets()
     {
         auto& deferredDestroy = Device::Private::getDeferredDeletionQueue(getDevice());
-        deferredDestroy.retire(getLastFrameUsed(),
-                               [frameBuffer = std::move(m_frameBuffer)]() mutable
-                               {
+        if (m_frameBuffer)
+            deferredDestroy.retire(getLastFrameUsed(),
+                                   [frameBuffer = std::move(m_frameBuffer)]() mutable
+                                   {
                                   
-                               });
+                                   });
     }
 
     bool RenderTargets::build()
     {
+        const auto& feat = getDevice().getFeaturesEnable();
+        if (std::ranges::find(feat, AdapterFeatures::DynamicRendering) != feat.end())
+        {
+            return true;
+        }
+
         if (!BaseRenderTargets::build())
             return false;
 
@@ -28,7 +35,6 @@ namespace TiRHI::Vulkan
 
         if (!getRenderPassDescriptor())
             return false;
-
 
         std::vector<vk::ImageView> views; 
         views.reserve(renderPassDescriptor->getAttachementCount());

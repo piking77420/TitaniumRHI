@@ -11,8 +11,10 @@ namespace TiRHI::Vulkan
     class RHI;
     class Device;
     class RenderPassDescriptor;
+    class RenderTargets;
 
-    class GraphicPipeline : public BaseGraphicPipeline<GraphicPipeline, Device, DescriptorSet, RenderPassDescriptor>,
+    class GraphicPipeline
+        : public BaseGraphicPipeline<GraphicPipeline, Device, DescriptorSet, RenderPassDescriptor, RenderTargets>,
                             public TiRHI::Private::FrameTracked<GraphicPipeline>
     {
     public:

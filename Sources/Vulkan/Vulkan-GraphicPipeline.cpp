@@ -3,9 +3,31 @@
 #include <Vulkan/Vulkan-Device.hpp>
 #include <Vulkan/Vulkan-RenderPassDescriptor.hpp>
 #include <Vulkan/Private/RHIToVulkan.hpp>
+#include <Vulkan/Vulkan-RenderTargets.hpp>
+#include <Vulkan/Vulkan-Texture.hpp>
 
 namespace TiRHI::Vulkan
 {
+    void makePipelineRenderingCreateInfoKHR(vk::PipelineRenderingCreateInfoKHR& pipelineRenderingCreateInfoKHR,
+                                            std::vector<vk::Format>& format,
+                                            const RenderTargets& renderTarget)
+    {
+        std::span<const const Vulkan::Texture* const> colorAttachement = renderTarget.getColorAttachements();
+        const std::optional<const Vulkan::Texture*> deptAttachament = renderTarget.getDepthAttachement();
+
+        format.reserve(colorAttachement.size());
+        for (const auto& colorAtt : colorAttachement)
+            format.emplace_back(Private::toVulkan(colorAtt->getFormat()));
+        
+        pipelineRenderingCreateInfoKHR.colorAttachmentCount = static_cast<uint32_t>(format.size());
+        pipelineRenderingCreateInfoKHR.pColorAttachmentFormats = format.data();
+        if (deptAttachament)
+        {
+            pipelineRenderingCreateInfoKHR.depthAttachmentFormat = Private::toVulkan((*deptAttachament)->getFormat());
+            pipelineRenderingCreateInfoKHR.stencilAttachmentFormat = vk::Format::eUndefined;
+        }
+    }
+
     GraphicPipeline::~GraphicPipeline()
     {
         destroy();
@@ -33,11 +55,10 @@ namespace TiRHI::Vulkan
 
     bool GraphicPipeline::build()
     {
-        if (!getRenderPassDescriptor() || !sanityCheck())
+        if (!sanityCheck())
             return false;
 
         const BinaryModule* vertexBinary = nullptr;
-
         const BinaryModule* fragmentBinary = nullptr;
 
         if (!getModule(&vertexBinary, ShaderStage::Vertex) || !getModule(&fragmentBinary, ShaderStage::Pixel))
@@ -223,11 +244,37 @@ namespace TiRHI::Vulkan
         pipelineInfo.pColorBlendState = &colorBlending;
         pipelineInfo.pDynamicState = &dynamicState;
         pipelineInfo.layout = m_pipelineLayout;
-        pipelineInfo.renderPass = getRenderPassDescriptor()->getNativeRenderPass();
-        pipelineInfo.subpass = 0;
-        if (getRenderPassDescriptor()->getDepthAttachement())
-            pipelineInfo.pDepthStencilState = &pipelineDepthStencilStateCreateInfo;
 
+        const auto& feat = getDevice().getFeaturesEnable();
+        const bool isDynamic = std::ranges::find(feat, AdapterFeatures::DynamicRendering) != feat.end();
+
+        vk::PipelineRenderingCreateInfoKHR renderingInfo{};
+        std::vector<vk::Format> format;
+
+        if (!isDynamic)
+        {
+            pipelineInfo.renderPass = getRenderPassDescriptor()->getNativeRenderPass();
+            pipelineInfo.subpass = 0;
+            if (getRenderPassDescriptor()->getDepthAttachement())
+                pipelineInfo.pDepthStencilState = &pipelineDepthStencilStateCreateInfo;
+
+        }
+        else
+        {
+            if (const RenderTargets* renderTarget = getRenderTarget())
+            {
+                makePipelineRenderingCreateInfoKHR(renderingInfo, format, *renderTarget);
+            }
+            else
+            {
+                RHI_LOG_ERROR(L"Missing render target while create graphic pipiline", RhiApi::Vulkan);
+            }
+            pipelineInfo.pNext = &renderingInfo;
+            if (getRenderTarget()->getDepthAttachement())
+                pipelineInfo.pDepthStencilState = &pipelineDepthStencilStateCreateInfo;
+
+        }
+        
         m_pipeline = getDevice().getNativeDevice().createGraphicsPipeline(nullptr, pipelineInfo).value;
 
         vk::DebugUtilsObjectNameInfoEXT nameInfo{};

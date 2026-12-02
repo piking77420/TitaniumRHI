@@ -13,6 +13,11 @@ namespace TiRHI::Vulkan
 
     bool RenderPassDescriptor::build()
     {
+        if (getDevice().isUsing(AdapterFeatures::DynamicRendering))
+        {
+            return true;
+        }
+
         return createRenderPass(getDevice().getNativeDevice());
     }
 

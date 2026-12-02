@@ -45,6 +45,27 @@ namespace TiRHI
         }
     };
 
+    struct BeginRendering
+    {
+        struct ColorTarget
+        {
+            LoadOp loadOp;
+            StoreOp storeOp;
+            ClearValueColor clearColor;
+        };
+
+        struct DepthTarget
+        {
+            LoadOp loadOp;
+            StoreOp storeOp;
+            ClearValueDepthStencil clearDepthStencil;
+        };
+
+        std::span<const ColorTarget> colorTargets;
+        const DepthTarget* depthTarget{nullptr};
+        Rect2D renderArea;
+    };
+
     template<typename T, typename TDevice, typename TRenderTarget, typename TRenderPassDescriptor,
              typename TGraphicPipeline, typename TComputePipeline, typename TDescriptorSet>
     class BaseCommandList : public Object<T, TDevice>
@@ -52,7 +73,7 @@ namespace TiRHI
     public:
         using _Derived = T;
         using _RenderPassDescriptor = TRenderPassDescriptor;
-        using _RenderTarget = TRenderTarget;
+        using _RenderTargets = TRenderTarget;
         using _GraphicPipeline = TGraphicPipeline;
         using _ComputePipeline = TComputePipeline;
         using _DescriptorSet = TDescriptorSet;
@@ -94,7 +115,7 @@ namespace TiRHI
             bool isRecording = false;
             bool isInRenderPass = false;
             const _RenderPassDescriptor* renderPassDescritptor = nullptr;
-            _RenderTarget* renderTargets = nullptr;
+            _RenderTargets* renderTargets = nullptr;
             Pipeline pipeline{};
             const _DescriptorSet* descriptorSet = nullptr;
 
@@ -142,27 +163,36 @@ namespace TiRHI
             m_recordState.reset();
         }
 
-        bool onBeginRenderPass(const BeginRenderPass& beginRenderPass, TRenderTarget& renderTargets)
+        bool onBeginRendering(const BeginRendering& beginRendering, _RenderTargets& renderTarget)
         {
-            if (!m_recordState.isRecording)
+            if (!isInRecord())
+                return false;
+
+            if (!this->getDevice().isUsing(AdapterFeatures::DynamicRendering))
             {
-                RHI_LOG_ERROR(std::format(L"CommandList {}: Cannot begin render pass: command list was not recording.",
-                                          this->getNameW()),
-                              _Derived::Api);
+                RHI_LOG_FATAL(L"device doesnt use DynamicRendering", _Derived::Api);
                 return false;
             }
 
-            if (!renderTargets.getRenderPassDescriptor())
+            if (!isBeginRenderingValid(beginRendering, renderTarget))
             {
-                RHI_LOG_ERROR(
-                    std::format(
-                        L"CommandList {}: Cannot begin render pass: RenderTargets{} 's render passDescritptor is null.",
-                        this->getNameW(), renderTargets.getNameW()),
-                    _Derived::Api);
                 return false;
             }
-            m_recordState.renderTargets = &renderTargets;
-            m_recordState.renderPassDescritptor = renderTargets.getRenderPassDescriptor();
+
+            m_recordState.isInRenderPass = true;
+            return true;
+        }
+
+        bool onBeginRenderPass(const BeginRenderPass& beginRenderPass, _RenderTargets& renderTargets)
+        {
+            if (!isInRecord())
+                return false;
+
+            if (!onRenderPassDescriptorValid(renderTargets))
+            {
+                return false;
+            }
+
             if (!inspectRenderPassRenderTargetState())
             {
                 m_recordState.renderTargets = nullptr;
@@ -173,28 +203,51 @@ namespace TiRHI
             return true;
         }
 
-        void onEndRenderPass()
+        void onEndRendering()
         {
-            if (!m_recordState.isRecording)
+            if (!this->getDevice().isUsing(AdapterFeatures::DynamicRendering))
             {
-                RHI_LOG_ERROR(std::format(L"CommandList {}: Cannot end render pass: command list was not recording.",
-                                          this->getNameW()),
-                              RhiApi::Common);
+                RHI_LOG_FATAL(L"device use dynamic", _Derived::Api);
                 return;
             }
+
+            isInRecord();
+            m_recordState.isInRenderPass = false;
+        }
+
+        void onEndRenderPass()
+        {
+            if (!isInRecord())
+                return;
 
             if (!m_recordState.isInRenderPass)
             {
                 RHI_LOG_ERROR(std::format(L"CommandList {}: Cannot end render pass: no render pass is currently active "
                                           L"on this command list.",
                                           this->getNameW()),
-                              RhiApi::Common);
+                              _Derived::Api);
                 return;
             }
 
             m_recordState.isInRenderPass = false;
             m_recordState.renderPassDescritptor = nullptr;
             m_recordState.renderTargets = nullptr;
+        }
+
+        bool isBeginRenderingValid(const BeginRendering& beginRendering, _RenderTargets& renderTarget)
+        {
+            if (beginRendering.colorTargets.size() != renderTarget.getColorAttachements().size())
+                return false;
+
+            for (const auto& renderTarget : renderTarget.getColorAttachements())
+            {
+                if (!renderTarget)
+                    return false;
+            }
+            if (renderTarget.getDepthAttachement().has_value() && *renderTarget.getDepthAttachement() == nullptr)
+                return false;
+
+            return (beginRendering.depthTarget == nullptr) != renderTarget.getDepthAttachement().has_value();
         }
 
         bool inspectRenderPassRenderTargetState()
@@ -215,7 +268,7 @@ namespace TiRHI
                     std::format(L"CommandList '{}': Color attachment count mismatch. "
                                 L"RenderPassDescriptor expects {} attachments, but RenderTargets provides {}.",
                                 this->getNameW(), colorAttachments.size(), colorTextures.size()),
-                    RhiApi::Common);
+                    _Derived::Api);
 
                 return false;
             }
@@ -224,43 +277,13 @@ namespace TiRHI
                 RHI_LOG_ERROR(std::format(L"CommandList '{}': Depth attachment mismatch. "
                                           L"RenderPassDescriptor requires depth: {}, RenderTargets provides depth: {}.",
                                           this->getNameW(), depthAttachment.has_value(), depthTextures.has_value()),
-                              RhiApi::Common);
+                              _Derived::Api);
 
                 return false;
             }
 
             return true;
         }
-
-        // THE RHI shoudln't make the transition automatically
-        // it should be the responsability of user or his render graph
-        /*
-        void transitionRenderPassAttachments()
-        {
-            if (!m_recordState.renderTargets || !m_recordState.renderPassDescritptor)
-                return;
-
-            // TODO use the backen variant to batch the render state
-            auto& commandList = static_cast<T&>(*this);
-            auto& targets = *m_recordState.renderTargets;
-
-            for (auto& texture : targets.getColorAttachements())
-                static_cast<T&>(*this).transitionResource(*texture, ResourceState::RenderTarget);
-
-            if (auto depthTexture = targets.getDepthAttachement())
-            {
-                assert(m_recordState.renderPassDescritptor->getDepthAttachement());
-                const std::optional<AttachmentDescriptor>& attachement =
-        m_recordState.renderPassDescritptor->getDepthAttachement(); if (attachement)
-                {
-                    const bool isReading = attachement->loadOp == LoadOp::LoadOp;
-                    const bool isWritting = attachement->storeOp == StoreOp::Store;
-                    const bool isReadOnly = isReading && !isWritting;
-                    static_cast<T&>(*this).transitionResource(**depthTexture, isReadOnly ? ResourceState::DepthRead
-                                                                                         : ResourceState::DepthWrite);
-                }
-            }
-        }*/
 
         void bindPipeline(_GraphicPipeline& graphicPipeline)
         {
@@ -278,7 +301,7 @@ namespace TiRHI
         {
             if (std::holds_alternative<std::monostate>(m_recordState.pipeline))
             {
-                RHI_LOG_ERROR(L"Try to bind descriptor set when no binded pipline", RhiApi::Common);
+                RHI_LOG_ERROR(L"Try to bind descriptor set when no binded pipline", _Derived::Api);
                 return false;
             }
 
@@ -296,6 +319,36 @@ namespace TiRHI
                 return false;
             }
 
+            return true;
+        }
+
+    private:
+        bool isInRecord() const
+        {
+            if (!m_recordState.isRecording)
+            {
+                RHI_LOG_ERROR(std::format(L"CommandList {}: Cannot begin render pass: command list was not recording.",
+                                          this->getNameW()),
+                              _Derived::Api);
+                return false;
+            }
+            return true;
+        }
+
+        bool onRenderPassDescriptorValid(TRenderTarget& renderTargets) 
+        {
+            if (!renderTargets.getRenderPassDescriptor())
+            {
+                RHI_LOG_ERROR(
+                    std::format(
+                        L"CommandList {}: Cannot begin render pass: RenderTargets{} 's render passDescritptor is null.",
+                        this->getNameW(), renderTargets.getNameW()),
+                    _Derived::Api);
+                return false;
+            }
+
+            m_recordState.renderTargets = &renderTargets;
+            m_recordState.renderPassDescritptor = renderTargets.getRenderPassDescriptor();
             return true;
         }
     };

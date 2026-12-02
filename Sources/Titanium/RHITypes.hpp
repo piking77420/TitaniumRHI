@@ -112,8 +112,9 @@ namespace TiRHI
     IMPLEMENT_TO_STRING_TITANIUM(RhiApi, RHI_API_LIST)
 
 #define RHI_ADAPTER_FEATURES_LIST(X)                                                                         \
-    X(None)                                                                                               \
+    X(None)                                                                                                  \
     X(DrawIndirect)                                                                                          \
+    X(DynamicRendering)                                                                                      \
     X(RayQuery)                                                                                              \
     X(RayTracingPipeline)                                                                                    \
     X(MeshShader)                                                                                            \

@@ -172,11 +172,7 @@ namespace TiRHI::Vulkan
                 vk::ClearDepthStencilValue{ds.depth, ds.stencil});
         }
 
-        vk::Rect2D renderArea{};
-        renderArea.offset.x = beginRenderPass.renderArea.offset.x;
-        renderArea.offset.y = beginRenderPass.renderArea.offset.y;
-        renderArea.extent.width = beginRenderPass.renderArea.extend.width;
-        renderArea.extent.height = beginRenderPass.renderArea.extend.height;
+        const vk::Rect2D renderArea = Vulkan::Private::toVulkan(beginRenderPass.renderArea);
 
         vk::RenderPassBeginInfo beginInfo{};
         beginInfo.setRenderPass(pass->getNativeRenderPass())
@@ -185,21 +181,7 @@ namespace TiRHI::Vulkan
             .setClearValues(m_vulkanStorage.clearValues);
 
         getcurrentFrameCmb().beginRenderPass(beginInfo, vk::SubpassContents::eInline);
-
         trackResource(renderTargets);
-        // set submitted value
-        for (Texture* texture : renderTargets.getColorAttachements())
-        {
-            if (texture)
-                trackResource(*texture);
-        }
-
-        if (const std::optional<Texture*>& texture = renderTargets.getDepthAttachement())
-        {
-            if (texture)
-                trackResource(**texture);
-        }
-
         return true;
     }
 
@@ -207,6 +189,62 @@ namespace TiRHI::Vulkan
     {
         getcurrentFrameCmb().endRenderPass();
         onEndRenderPass();
+    }
+
+    bool CommandList::beginRendering(const BeginRendering& beginRendering, RenderTargets& renderTarget)
+    {
+        if (!onBeginRendering(beginRendering, renderTarget))
+            return false;
+
+        const std::span colorAttachments = renderTarget.getColorAttachements();
+        const std::optional depthAttachment = renderTarget.getDepthAttachement();
+
+        std::vector<vk::RenderingAttachmentInfoKHR>& renderingInfoAttachement = m_vulkanStorage.renderingInfo;
+        renderingInfoAttachement.clear();
+        const size_t colorAttachementCount = colorAttachments.size();
+        const bool hasDepth = depthAttachment.operator bool();
+        renderingInfoAttachement.reserve(colorAttachementCount + (hasDepth ? 1 : 0));
+
+        for (size_t i = 0; i < colorAttachementCount; i++)
+        {
+            vk::RenderingAttachmentInfoKHR& info = renderingInfoAttachement.emplace_back();
+            info.imageView = Texture::Private::getImageView(*colorAttachments[i]);
+            info.imageLayout = vk::ImageLayout::eColorAttachmentOptimal;
+            info.loadOp = Vulkan::Private::toVulkanAttachementLoadOp(beginRendering.colorTargets[i].loadOp);
+            info.storeOp = Vulkan::Private::toVulkanAttachementStoreOp(beginRendering.colorTargets[i].storeOp);
+            info.clearValue.color = vk::ClearColorValue(beginRendering.colorTargets[i].clearColor.color);
+        }
+
+        if (hasDepth)
+        {
+            vk::RenderingAttachmentInfoKHR& info = renderingInfoAttachement.emplace_back();
+            info.imageView = Texture::Private::getImageView(**depthAttachment);
+            info.imageLayout = vk::ImageLayout::eDepthStencilAttachmentOptimal;
+            info.loadOp = Vulkan::Private::toVulkanAttachementLoadOp(beginRendering.depthTarget->loadOp);
+            info.storeOp = Vulkan::Private::toVulkanAttachementStoreOp(beginRendering.depthTarget->storeOp);
+            info.clearValue.depthStencil =
+                vk::ClearDepthStencilValue{beginRendering.depthTarget->clearDepthStencil.depth,
+                                           beginRendering.depthTarget->clearDepthStencil.stencil};
+        }
+
+        vk::RenderingInfoKHR renderingInfo{};
+        renderingInfo.renderArea = Vulkan::Private::toVulkan(beginRendering.renderArea);
+        renderingInfo.layerCount = 1;
+        renderingInfo.colorAttachmentCount = static_cast<uint32_t>(colorAttachementCount);
+        renderingInfo.pColorAttachments = renderingInfoAttachement.data();
+
+        if (hasDepth)
+            renderingInfo.pDepthAttachment = &renderingInfoAttachement.back();
+
+        getcurrentFrameCmb().beginRenderingKHR(renderingInfo);
+
+        return true;
+    }
+
+    void CommandList::endRendering()
+    {
+        onEndRendering();
+        getcurrentFrameCmb().endRendering();
     }
 
     void CommandList::setViewPort(const Viewport& viewPort)
@@ -686,6 +724,19 @@ namespace TiRHI::Vulkan
     void CommandList::trackResource(RenderTargets& renderTargets)
     {
         m_trackedResources.emplace_back(&renderTargets);
+
+            // set submitted value
+        for (Texture* texture : renderTargets.getColorAttachements())
+        {
+            if (texture)
+                trackResource(*texture);
+        }
+
+        if (const std::optional<Texture*>& texture = renderTargets.getDepthAttachement())
+        {
+            if (texture)
+                trackResource(**texture);
+        }
     }
 
     void CommandList::trackResource(DescriptorSet& descriptorSet)

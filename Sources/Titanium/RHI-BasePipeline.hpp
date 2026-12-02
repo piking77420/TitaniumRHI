@@ -157,12 +157,14 @@ namespace TiRHI
         }
     };
 
-    template<typename T, typename TDevice, typename TDescriptorSet, typename TRenderPassDescriptor>
+    template<typename T, typename TDevice, typename TDescriptorSet, typename TRenderPassDescriptor,
+             typename TRenderTarget>
     class BaseGraphicPipeline : public BasePipeline<T, TDevice, TDescriptorSet>
     {
     public:
         using _Derived = T;
         using _RenderPassDescriptor = TRenderPassDescriptor;
+        using _RenderTarget = TRenderTarget;
 
         BaseGraphicPipeline() = delete;
         ~BaseGraphicPipeline() = default;
@@ -173,18 +175,60 @@ namespace TiRHI
         BaseGraphicPipeline(TDevice& device)
             : BasePipeline<T, TDevice, TDescriptorSet>(device)
         {
-            static_assert(std::derived_from<T, BaseGraphicPipeline<T, TDevice, TDescriptorSet, TRenderPassDescriptor>>);
+            static_assert(std::derived_from<
+                          T, BaseGraphicPipeline<T, TDevice, TDescriptorSet, TRenderPassDescriptor, TRenderTarget>>);
         }
 
         T& setRenderPassDescritptor(const _RenderPassDescriptor* renderPassDescriptor)
         {
-            m_renderPassDescritptor = renderPassDescriptor;
+            if (useDynamicRendering())
+            {
+                RHI_LOG_FATAL(L"Graphic Pipeline {}, device use dynamic rendering", _Derived::Api);
+                return static_cast<T&>(*this);
+            }
+
+            m_renderPassVariant.emplace<const _RenderPassDescriptor*>(renderPassDescriptor);
             return static_cast<T&>(*this);
         }
 
         const _RenderPassDescriptor* getRenderPassDescriptor()
         {
-            return m_renderPassDescritptor;
+            if (useDynamicRendering())
+            {
+                RHI_LOG_FATAL(L"Graphic Pipeline {}, device use dynamic rendering", _Derived::Api);
+                return nullptr;
+            }
+
+            if (!std::holds_alternative<const _RenderPassDescriptor*>(m_renderPassVariant))
+                return nullptr;
+
+            return std::get<const _RenderPassDescriptor*>(m_renderPassVariant);
+        }
+
+        T& setRenderTarget(const _RenderTarget* renderTarget)
+        {
+            if (!useDynamicRendering() || std::holds_alternative<const _RenderPassDescriptor*>(m_renderPassVariant))
+            {
+                RHI_LOG_FATAL(L"Graphic Pipeline {}, device use dynamic rendering", _Derived::Api);
+                return static_cast<T&>(*this);
+            }
+
+            m_renderPassVariant.emplace<const _RenderTarget*>(renderTarget);
+            return static_cast<T&>(*this);
+        }
+
+        const _RenderTarget* getRenderTarget()
+        {
+            if (!useDynamicRendering())
+            {
+                RHI_LOG_FATAL(L"Graphic Pipeline {}, device use dynamic rendering", _Derived::Api);
+                return nullptr;
+            }
+
+            if (!std::holds_alternative<const _RenderTarget*>(m_renderPassVariant))
+                return nullptr;
+
+            return std::get<const _RenderTarget*>(m_renderPassVariant);
         }
 
         T& setPrimitiveTopology(PrimitiveTopology primitiveTopology)
@@ -273,7 +317,7 @@ namespace TiRHI
     protected:
         bool sanityCheck()
         {
-            if (!getRenderPassDescriptor())
+            if (!useDynamicRendering() && !getRenderPassDescriptor())
             {
                 RHI_LOG_ERROR(std::format(L"Graphics pipeline '{}': missing RenderPassDescriptor ", this->getNameW()),
                               _Derived::Api);
@@ -297,7 +341,7 @@ namespace TiRHI
         }
 
     private:
-        const _RenderPassDescriptor* m_renderPassDescritptor = nullptr;
+        std::variant<std::monostate, const _RenderPassDescriptor*, const _RenderTarget*> m_renderPassVariant;
 
         PrimitiveTopology m_primitiveTopology = PrimitiveTopology::TriangleList;
 
@@ -312,6 +356,11 @@ namespace TiRHI
         std::vector<VertexInputAttributeDescription> m_vertexInputAttributeDescriptions;
 
         CompareOp m_depthCompareOp = CompareOp::Never;
+
+        bool useDynamicRendering() const
+        {
+            return this->getDevice().isUsing(AdapterFeatures::DynamicRendering);
+        }
     };
 
 } // namespace TiRHI
