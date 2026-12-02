@@ -306,7 +306,6 @@ namespace TiRHI::Vulkan
         vk::PhysicalDeviceFeatures enabledFeatures{};
 
         // mandatory featurs
-   
         std::vector<const char*> deviceExtensions = getDeviceVkExtensionName(featuresToEnable, enabledFeatures);
 
         vk::PhysicalDeviceVulkan12Features features12{};
@@ -314,11 +313,10 @@ namespace TiRHI::Vulkan
         features12.timelineSemaphore = vk::True;
         features12.drawIndirectCount = enabledFeatures.multiDrawIndirect; // dont touch
 
-        if (std::ranges::find(featuresToEnable, AdapterFeatures::DynamicRendering) == featuresToEnable.end())
+        if (std::ranges::find(featuresToEnable, AdapterFeatures::DynamicRendering) != featuresToEnable.end())
         {
             features12.pNext = &dynamicRendering;
         }
-    
 
         vk::DeviceCreateInfo deviceCreateInfo{};
         deviceCreateInfo.pNext = &features12;

@@ -100,6 +100,8 @@ namespace TiRHI::Vulkan::Private
 
     vk::IndexType toVulkan(IndexType indexType);
 
+    vk::Rect2D toVulkan(Rect2D rect);
+
 } // namespace TiRHI::Vulkan::Private
 
 #endif // TITANIUM_VULKAN_PRIVATE_RHI_TO_VULKAN_H

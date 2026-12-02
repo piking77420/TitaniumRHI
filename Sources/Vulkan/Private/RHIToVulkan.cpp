@@ -606,4 +606,15 @@ namespace TiRHI::Vulkan::Private
         return {};
     }
 
+    vk::Rect2D toVulkan(Rect2D rect)
+    {
+        vk::Rect2D vkRect{};
+        vkRect.offset.x = rect.offset.x;
+        vkRect.offset.y = rect.offset.y;
+        vkRect.extent.width = rect.extend.width;
+        vkRect.extent.height = rect.extend.height;
+
+        return vkRect;
+    }
+        
 }

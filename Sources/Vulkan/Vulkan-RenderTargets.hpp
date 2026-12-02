@@ -44,9 +44,6 @@ namespace TiRHI::Vulkan
 
         vk::UniqueFramebuffer m_frameBuffer;
 
-        bool buildWithRenderPass();
-
-        bool buildDynamic();
     };
 
 } // namespace TiRHI::Vulkan

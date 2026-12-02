@@ -12,21 +12,19 @@ namespace TiRHI::Vulkan
                                             std::vector<vk::Format>& format,
                                             const RenderTargets& renderTarget)
     {
-        const auto& colorAttachement = renderTarget.getColorAttachements();
-        const auto& deptAttachament = renderTarget.getDepthAttachement();
+        std::span<const const Vulkan::Texture* const> colorAttachement = renderTarget.getColorAttachements();
+        const std::optional<const Vulkan::Texture*> deptAttachament = renderTarget.getDepthAttachement();
 
         format.reserve(colorAttachement.size());
         for (const auto& colorAtt : colorAttachement)
             format.emplace_back(Private::toVulkan(colorAtt->getFormat()));
         
-
-        vk::PipelineRenderingCreateInfoKHR renderingInfo{};
-        renderingInfo.colorAttachmentCount = static_cast<uint32_t>(format.size());
-        renderingInfo.pColorAttachmentFormats = format.data();
+        pipelineRenderingCreateInfoKHR.colorAttachmentCount = static_cast<uint32_t>(format.size());
+        pipelineRenderingCreateInfoKHR.pColorAttachmentFormats = format.data();
         if (deptAttachament)
         {
-            renderingInfo.depthAttachmentFormat = Private::toVulkan((*deptAttachament)->getFormat());
-            renderingInfo.stencilAttachmentFormat = vk::Format::eUndefined;
+            pipelineRenderingCreateInfoKHR.depthAttachmentFormat = Private::toVulkan((*deptAttachament)->getFormat());
+            pipelineRenderingCreateInfoKHR.stencilAttachmentFormat = vk::Format::eUndefined;
         }
     }
 
@@ -259,6 +257,7 @@ namespace TiRHI::Vulkan
             pipelineInfo.subpass = 0;
             if (getRenderPassDescriptor()->getDepthAttachement())
                 pipelineInfo.pDepthStencilState = &pipelineDepthStencilStateCreateInfo;
+
         }
         else
         {
@@ -266,9 +265,16 @@ namespace TiRHI::Vulkan
             {
                 makePipelineRenderingCreateInfoKHR(renderingInfo, format, *renderTarget);
             }
+            else
+            {
+                RHI_LOG_ERROR(L"Missing render target while create graphic pipiline", RhiApi::Vulkan);
+            }
+            pipelineInfo.pNext = &renderingInfo;
+            if (getRenderTarget()->getDepthAttachement())
+                pipelineInfo.pDepthStencilState = &pipelineDepthStencilStateCreateInfo;
+
         }
         
-
         m_pipeline = getDevice().getNativeDevice().createGraphicsPipeline(nullptr, pipelineInfo).value;
 
         vk::DebugUtilsObjectNameInfoEXT nameInfo{};

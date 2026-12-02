@@ -293,16 +293,21 @@ namespace TiRHI::Vulkan
         for (size_t i = 0; i < m_textures.size(); ++i)
         {
             auto& renderTarget = m_renderTargets.emplace_back(getDevice());
+
+            if (!getDevice().isUsing(TiRHI::AdapterFeatures::DynamicRendering))
+            {
+                renderTarget.setRenderPassDescriptor(&m_renderPassDescriptor);
+            }
+
             const bool build = renderTarget.setWidth(getWidth())
                                    .setHeight(getHeight())
-                                   .setRenderPassDescriptor(&m_renderPassDescriptor)
                                    .setName(std::format("{} Swap Chain's RenderTargets {}", getName(), i))
                                    .bindColorAttachement(m_textures[i], 0)
                                    .build();
 
             if (!build)
             {
-                RHI_LOG_ERROR(std::format(L"Failed to crate Framebuffer {}", i), RhiApi::Vulkan);
+                RHI_LOG_ERROR(std::format(L"Failed to crate RenderTarget {}", i), RhiApi::Vulkan);
                 return false;
             }
         }

@@ -12,11 +12,12 @@ namespace TiRHI::Vulkan
     RenderTargets::~RenderTargets()
     {
         auto& deferredDestroy = Device::Private::getDeferredDeletionQueue(getDevice());
-        deferredDestroy.retire(getLastFrameUsed(),
-                               [frameBuffer = std::move(m_frameBuffer)]() mutable
-                               {
+        if (m_frameBuffer)
+            deferredDestroy.retire(getLastFrameUsed(),
+                                   [frameBuffer = std::move(m_frameBuffer)]() mutable
+                                   {
                                   
-                               });
+                                   });
     }
 
     bool RenderTargets::build()

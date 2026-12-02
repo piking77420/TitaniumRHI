@@ -57,7 +57,7 @@ namespace TiRHI::Vulkan
 
         void endRenderPass();
 
-        bool beginRendering();
+        bool beginRendering(const BeginRendering& beginRendering, RenderTargets& renderTarget);
 
         void endRendering();
 
@@ -108,6 +108,7 @@ namespace TiRHI::Vulkan
         struct VulkanStorage
         {
             std::vector<vk::ClearValue> clearValues;
+            std::vector<vk::RenderingAttachmentInfoKHR> renderingInfo;
         } m_vulkanStorage;
 
         std::array<uint64_t, MaxFramesInFlight> m_lastSubmitedFrames;

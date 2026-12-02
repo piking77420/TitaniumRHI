@@ -210,11 +210,11 @@ namespace TiRHI
             if (!useDynamicRendering() || std::holds_alternative<const _RenderPassDescriptor*>(m_renderPassVariant))
             {
                 RHI_LOG_FATAL(L"Graphic Pipeline {}, device use dynamic rendering", _Derived::Api);
-                return *this;
+                return static_cast<T&>(*this);
             }
 
             m_renderPassVariant.emplace<const _RenderTarget*>(renderTarget);
-            return *this;
+            return static_cast<T&>(*this);
         }
 
         const _RenderTarget* getRenderTarget()
