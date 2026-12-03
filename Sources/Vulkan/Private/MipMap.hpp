@@ -10,8 +10,8 @@ namespace TiRHI::Vulkan
 
 namespace TiRHI::Vulkan::Private
 {
-    bool generateMipMap(Texture& texture, vk::PhysicalDevice physicalDevice, vk::CommandBuffer cmd, int32_t texWidth,
-                        int32_t texHeight, uint32_t mipLevels);
+    bool generateMipMap(Texture& texture, vk::PhysicalDevice physicalDevice, vk::CommandBuffer cmd,
+                        vk::AccessFlags desiredAccesFlagAfterOp, vk::ImageLayout desciredImageLayoutAfterOp);
 }
 
 #endif // TITANIUM_VULKAN_PRIVATE_MIP_MAP_H

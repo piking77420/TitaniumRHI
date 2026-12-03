@@ -4,10 +4,9 @@
 
 namespace TiRHI::Vulkan::Private
 {
-    bool generateMipMap(Texture& texture, vk::PhysicalDevice physicalDevice, vk::CommandBuffer cmd, int32_t texWidth,
-                        int32_t texHeight, uint32_t mipLevels)
+    bool generateMipMap(Texture& texture, vk::PhysicalDevice physicalDevice, vk::CommandBuffer cmd,
+                        vk::AccessFlags desiredAccesFlagAfterOp, vk::ImageLayout desciredImageLayoutAfterOp)
     {
-
         const vk::Format format = Private::toVulkan(texture.getFormat());
 
         // Check if image format supports linear blitting
@@ -33,13 +32,13 @@ namespace TiRHI::Vulkan::Private
         vk::ImageMemoryBarrier barrier{};
         barrier.setImage(Texture::Private::getImage(texture))
             .setSrcQueueFamilyIndex(vk::QueueFamilyIgnored)
-            .setSrcQueueFamilyIndex(vk::QueueFamilyIgnored)
+            .setDstQueueFamilyIndex(vk::QueueFamilyIgnored)
             .setSubresourceRange(subRessourceRange);
 
-        int32_t mipWidth = texWidth;
-        int32_t mipHeight = texHeight;
+        int32_t mipWidth = texture.getWidth();
+        int32_t mipHeight = texture.getHeight();
 
-        for (uint32_t i = 1; i < mipLevels; i++)
+        for (uint32_t i = 1; i < texture.getLevel(); i++)
         {
             if ((i - 1) != 0) // skip first barrier user should place it
             {
@@ -74,9 +73,9 @@ namespace TiRHI::Vulkan::Private
                           vk::ImageLayout::eTransferDstOptimal, 1, &blit, vk::Filter::eLinear);
 
             barrier.setOldLayout(vk::ImageLayout::eTransferSrcOptimal)
-                .setNewLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
+                .setNewLayout(desciredImageLayoutAfterOp)
                 .setSrcAccessMask(vk::AccessFlagBits::eTransferRead)
-                .setDstAccessMask(vk::AccessFlagBits::eShaderRead);
+                .setDstAccessMask(desiredAccesFlagAfterOp);
 
             cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer, vk::PipelineStageFlagBits::eFragmentShader, {},
                                 {}, {}, barrier);
@@ -87,12 +86,12 @@ namespace TiRHI::Vulkan::Private
                 mipHeight /= 2;
         }
 
-        barrier.subresourceRange.setBaseMipLevel(mipLevels - 1);
+        barrier.subresourceRange.setBaseMipLevel(texture.getLevel() - 1);
 
         barrier.setOldLayout(vk::ImageLayout::eTransferDstOptimal)
-            .setNewLayout(vk::ImageLayout::eShaderReadOnlyOptimal)
+            .setNewLayout(desciredImageLayoutAfterOp)
             .setSrcAccessMask(vk::AccessFlagBits::eTransferWrite)
-            .setDstAccessMask(vk::AccessFlagBits::eShaderRead);
+            .setDstAccessMask(desiredAccesFlagAfterOp);
 
         cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer, vk::PipelineStageFlagBits::eFragmentShader, {}, {},
                             {}, barrier);

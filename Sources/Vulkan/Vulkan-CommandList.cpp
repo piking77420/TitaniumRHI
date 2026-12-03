@@ -264,7 +264,8 @@ namespace TiRHI::Vulkan
         getcurrentFrameCmb().setScissor(0, scissor);
     }
     // TODO refactor
-    void CommandList::transitionResource(Texture& texture, const ResourceState state)
+    void CommandList::transitionResource(Texture& texture, const ResourceState state,
+                                         TextureSubresourceRange textureSubresourceRange)
     {
         const ResourceState currentState = texture.getState();
         if (state != ResourceState::Undefined && Vulkan::Private::requiresBarrier(currentState, state))
@@ -272,14 +273,15 @@ namespace TiRHI::Vulkan
             if (Texture::Private::getImage(texture) == VK_NULL_HANDLE) [[unlikely]]
                 return;
 
-            if (state == ResourceState::CopyDestination) [[unlikely]]
-                assert((texture.getFlags() & TextureFlags::CopyDestination) != TextureFlags::None);
+            assert(state != ResourceState::CopyDestination ||
+                   (texture.getFlags() & TextureFlags::CopyDestination) != TextureFlags::None);
 
             using namespace Private;
 
             const TransitionData& transitionData = transitionMap[getResourceCombinaisonIndex(currentState, state)];
 
-            const vk::ImageMemoryBarrier barrier = makeImageBarrier(texture, currentState, state);
+            const vk::ImageMemoryBarrier barrier =
+                makeImageBarrier(texture, currentState, state, textureSubresourceRange);
 
             getcurrentFrameCmb().pipelineBarrier(transitionData.srcPipelineStageFlag,
                                                  transitionData.dstPipelineStageFlag, transitionData.dependencyFlags,
@@ -574,9 +576,27 @@ namespace TiRHI::Vulkan
     void CommandList::generateMipmaps(Texture& texture, ResourceState stateAfterOp)
     {
         assert(texture.getState() == ResourceState::CopySource);
+        assert(texture.getState() != ResourceState::Undefined && texture.getState() != ResourceState::Count);
+        assert((texture.getFlags() & TextureFlags::GenerateMipmaps) != TextureFlags::None);
+        assert(texture.getLevel() != 0);
+
+        if (texture.getLevel() == 0)
+        {
+            return;
+        }
+
+        using namespace Private;
+
+        const TransitionData& transitionData =
+            transitionMap[getResourceCombinaisonIndex(texture.getState(), stateAfterOp)];
+
+        const vk::AccessFlags desiredAccesFlagAfterOp = transitionData.dstAccessMask;
+        const vk::ImageLayout desciredImageLayoutAfterOp = Vulkan::Private::toVulkanImageLayout(stateAfterOp);
 
         Vulkan::Private::generateMipMap(texture, getDevice().getNativePhysicalDevice(), getcurrentFrameCmb(),
-                                        texture.getWidth(), texture.getHeight(), texture.getLevel());
+                                        desiredAccesFlagAfterOp, desciredImageLayoutAfterOp);
+
+        texture.setState(stateAfterOp);
         trackResource(texture);
     }
 
@@ -623,17 +643,22 @@ namespace TiRHI::Vulkan
         return m_commandBuffer[getRHI().getCurrentFrame()].get();
     }
 
-    vk::ImageMemoryBarrier CommandList::makeImageBarrier(Texture& texture, ResourceState current, ResourceState target)
+    vk::ImageMemoryBarrier CommandList::makeImageBarrier(Texture& texture, ResourceState current, ResourceState target,
+                                                         TextureSubresourceRange textureSubresourceRange)
     {
         using namespace Private;
 
         // TODO be able to choose level an layer
         vk::ImageSubresourceRange range{};
         range.aspectMask = imageAspectFlagBitsFromFormat(texture.getFormat());
-        range.baseMipLevel = 0;
-        range.levelCount = VK_REMAINING_MIP_LEVELS;
-        range.baseArrayLayer = 0;
-        range.layerCount = VK_REMAINING_ARRAY_LAYERS;
+        range.baseMipLevel = textureSubresourceRange.getBaseMipLevel();
+        range.levelCount = textureSubresourceRange.getMipLevelCount() == TextureSubresourceRange::All
+                               ? VK_REMAINING_MIP_LEVELS
+                               : textureSubresourceRange.getMipLevelCount();
+        range.baseArrayLayer = textureSubresourceRange.getBaseArrayLayer();
+        range.layerCount = textureSubresourceRange.getArrayLayerCount() == TextureSubresourceRange::All
+                               ? VK_REMAINING_MIP_LEVELS
+                               : textureSubresourceRange.getArrayLayerCount();
 
         vk::ImageMemoryBarrier barrier{};
 

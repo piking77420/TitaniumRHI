@@ -478,6 +478,12 @@ namespace TiRHI::Vulkan::Private
         if ((textureFlags & TextureFlags::CopyDestination) != TextureFlags::None)
             flags |= vk::ImageUsageFlagBits::eTransferDst;
 
+        if ((textureFlags & TextureFlags::GenerateMipmaps) != TextureFlags::None)
+        {
+            flags |= vk::ImageUsageFlagBits::eTransferDst;
+            flags |= vk::ImageUsageFlagBits::eTransferSrc;
+        }
+
         return flags;
     }
 
@@ -616,5 +622,5 @@ namespace TiRHI::Vulkan::Private
 
         return vkRect;
     }
-        
+
 }

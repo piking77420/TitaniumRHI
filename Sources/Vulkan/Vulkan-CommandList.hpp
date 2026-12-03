@@ -65,7 +65,8 @@ namespace TiRHI::Vulkan
 
         void setScissors(const Rect2D& rect2d);
 
-        void transitionResource(Texture& texture, ResourceState state);
+        void transitionResource(Texture& texture, ResourceState state,
+                                TextureSubresourceRange textureSubresourceRange = {});
 
         void transitionResource(Buffer& buffer, ResourceState state);
 
@@ -117,7 +118,8 @@ namespace TiRHI::Vulkan
 
         std::array<std::vector<TimeStamp>, MaxFramesInFlight> m_timeStamps;
 
-        static vk::ImageMemoryBarrier makeImageBarrier(Texture& texture, ResourceState current, ResourceState target);
+        static vk::ImageMemoryBarrier makeImageBarrier(Texture& texture, ResourceState current, ResourceState target,
+                                                       TextureSubresourceRange textureSubresourceRange);
 
         static vk::BufferMemoryBarrier makeBufferBarrier(Buffer& buffer, ResourceState current, ResourceState target);
 
