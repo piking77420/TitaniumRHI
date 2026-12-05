@@ -147,7 +147,7 @@ namespace TiRHI::DirectX12
                    m_descriptorAllocatorCbvSrvUav
                        .setDescriptorHeapType(D3D12_DESCRIPTOR_HEAP_TYPE::D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV)
                        .build(*this) &&
-                   m_descritproManager.build(m_device) && initDrawIndirect();
+                   m_descritproManager.build(m_device) && m_mipGenerator.build(*m_device.Get()) && initDrawIndirect();
         }
         RHI_LOG_FATAL(L"Factory was null in device creating", RhiApi::DirectX12);
 

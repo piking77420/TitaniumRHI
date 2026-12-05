@@ -20,12 +20,12 @@ namespace TiRHI::Vulkan
     class ComputePipeline;
     class DescriptorSet;
     class Sampler;
-    using TrackedResource =
-        std::variant<Texture*, Sampler*, std::pair<Buffer*, uint32_t>, RenderTargets*, GraphicPipeline*,
-                     ComputePipeline*, std::pair<DescriptorSet*, uint32_t>, Private::StagingBuffer>;
+    class Texture;
+    class Buffer;
 
-    class CommandList : public BaseCommandList<CommandList, Device, Vulkan::RenderTargets, Vulkan::RenderPassDescriptor,
-                                               Vulkan::GraphicPipeline, Vulkan::ComputePipeline, DescriptorSet>
+    class CommandList
+        : public BaseCommandList<CommandList, Device, Vulkan::RenderTargets, Vulkan::RenderPassDescriptor,
+                                 Vulkan::GraphicPipeline, Vulkan::ComputePipeline, DescriptorSet, Texture, Buffer>
     {
     public:
         static constexpr TiRHI::RhiApi Api = RhiApi::Vulkan;
@@ -65,8 +65,11 @@ namespace TiRHI::Vulkan
 
         void setScissors(const Rect2D& rect2d);
 
+        // Explicit range
         void transitionResource(Texture& texture, ResourceState state,
-                                TextureSubresourceRange textureSubresourceRange = {});
+                                const TextureSubresourceRange& textureSubresourceRange);
+        // whole texture at best
+        void transitionResource(Texture& texture, ResourceState state);
 
         void transitionResource(Buffer& buffer, ResourceState state);
 
@@ -106,6 +109,9 @@ namespace TiRHI::Vulkan
     private:
         std::vector<vk::UniqueCommandBuffer> m_commandBuffer;
 
+        using TrackedResource =
+            std::variant<Texture*, Sampler*, std::pair<Buffer*, uint32_t>, RenderTargets*, GraphicPipeline*,
+                         ComputePipeline*, std::pair<DescriptorSet*, uint32_t>, Private::StagingBuffer>;
         std::vector<TrackedResource> m_trackedResources;
 
         struct VulkanStorage
@@ -117,11 +123,6 @@ namespace TiRHI::Vulkan
         std::array<uint64_t, MaxFramesInFlight> m_lastSubmitedFrames;
 
         std::array<std::vector<TimeStamp>, MaxFramesInFlight> m_timeStamps;
-
-        static vk::ImageMemoryBarrier makeImageBarrier(Texture& texture, ResourceState current, ResourceState target,
-                                                       TextureSubresourceRange textureSubresourceRange);
-
-        static vk::BufferMemoryBarrier makeBufferBarrier(Buffer& buffer, ResourceState current, ResourceState target);
 
         void trackResource(Texture& texture);
 

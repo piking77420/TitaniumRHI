@@ -16,6 +16,7 @@ target_sources(
         Private/TimeStampManager.hpp
         Private/RHIToVulkan.cpp
         Private/RHIToVulkan.hpp
+        Private/Transition.cpp
         Private/Transition.hpp
         Private/VulkanToRHI.cpp
         Private/VulkanToRHI.hpp

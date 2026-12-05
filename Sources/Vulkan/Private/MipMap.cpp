@@ -1,100 +1,98 @@
 #include <Vulkan/Private/MipMap.hpp>
 #include <Vulkan/Vulkan-Texture.hpp>
 #include <Vulkan/Private/RHIToVulkan.hpp>
+#include <Vulkan/Private/Transition.hpp>
 
 namespace TiRHI::Vulkan::Private
 {
     bool generateMipMap(Texture& texture, vk::PhysicalDevice physicalDevice, vk::CommandBuffer cmd,
-                        vk::AccessFlags desiredAccesFlagAfterOp, vk::ImageLayout desciredImageLayoutAfterOp)
+                        ResourceState afterOpState)
     {
-        const vk::Format format = Private::toVulkan(texture.getFormat());
+        const uint32_t mipCount = texture.getLevel();
 
-        // Check if image format supports linear blitting
-        const vk::FormatProperties formatProperties = physicalDevice.getFormatProperties(format);
-        if (!(formatProperties.optimalTilingFeatures & vk::FormatFeatureFlagBits::eSampledImageFilterLinear))
+        if (mipCount <= 1)
+            return true;
+
+        const vk::Format format = Private::toVulkan(texture.getFormat());
+        const vk::Image image = Texture::Private::getImage(texture);
+        const vk::ImageAspectFlags aspectFlag = imageAspectFlagBitsFromFormat(texture.getFormat());
+
+        constexpr uint32_t layer = 0;
+
+        const auto recordBarrier = [&](ResourceState oldState, ResourceState newState, uint32_t mip)
         {
-            RHI_LOG_ERROR(std::format(L"Texture {} with format {} dont support eSampledImageFilterLinear",
+            const auto& transition = transitionMap[getResourceCombinaisonIndex(oldState, newState)];
+
+            const vk::ImageMemoryBarrier barrier = makeImageBarrier(texture, oldState, newState, mip, 1, layer, 1);
+
+            cmd.pipelineBarrier(transition.srcPipelineStageFlag, transition.dstPipelineStageFlag,
+                                transition.dependencyFlags, {}, {}, barrier);
+
+            texture.setState(mip, layer, newState);
+        };
+
+        const vk::FormatProperties formatProperties = physicalDevice.getFormatProperties(format);
+
+        constexpr vk::FormatFeatureFlags requiredFeatures = vk::FormatFeatureFlagBits::eBlitSrc |
+                                                            vk::FormatFeatureFlagBits::eBlitDst |
+                                                            vk::FormatFeatureFlagBits::eSampledImageFilterLinear;
+
+        if ((formatProperties.optimalTilingFeatures & requiredFeatures) != requiredFeatures)
+        {
+            RHI_LOG_ERROR(std::format(L"Texture {} with format {} does not support linear mip blitting",
                                       texture.getNameW(), toWString(texture.getFormat())),
                           RhiApi::Vulkan);
             return false;
         }
 
-        /*
-            Initial barrier
-        */
+        int32_t mipWidth = static_cast<int32_t>(texture.getWidth());
+        int32_t mipHeight = static_cast<int32_t>(texture.getHeight());
 
-        vk::ImageSubresourceRange subRessourceRange{};
-        subRessourceRange.setAspectMask(Private::imageAspectFlagBitsFromFormat(texture.getFormat()))
-            .setBaseArrayLayer(0)
-            .setLayerCount(1)
-            .setLevelCount(1);
-
-        vk::ImageMemoryBarrier barrier{};
-        barrier.setImage(Texture::Private::getImage(texture))
-            .setSrcQueueFamilyIndex(vk::QueueFamilyIgnored)
-            .setDstQueueFamilyIndex(vk::QueueFamilyIgnored)
-            .setSubresourceRange(subRessourceRange);
-
-        int32_t mipWidth = texture.getWidth();
-        int32_t mipHeight = texture.getHeight();
-
-        for (uint32_t i = 1; i < texture.getLevel(); i++)
+        for (uint32_t mip = 1; mip < mipCount; ++mip)
         {
-            if ((i - 1) != 0) // skip first barrier user should place it
+            // Mip 0 must already be CopySource. Each later source mip was left
+            // in afterOpState by the previous iteration.
+            if (mip > 1)
             {
-                barrier.subresourceRange.baseMipLevel = i - 1;
-                barrier.setOldLayout(vk::ImageLayout::eTransferDstOptimal)
-                    .setNewLayout(vk::ImageLayout::eTransferSrcOptimal)
-                    .setSrcAccessMask(vk::AccessFlagBits::eTransferWrite)
-                    .setDstAccessMask(vk::AccessFlagBits::eTransferRead);
-                cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer, vk::PipelineStageFlagBits::eTransfer, {}, {},
-                                    {}, barrier);
+                const ResourceState sourceState = texture.getState(mip - 1, layer);
+
+                if (sourceState != ResourceState::CopySource)
+                    recordBarrier(sourceState, ResourceState::CopySource, mip - 1);
             }
+
+            const int32_t nextMipWidth = std::max(1, mipWidth / 2);
+            const int32_t nextMipHeight = std::max(1, mipHeight / 2);
 
             vk::ImageBlit blit{};
 
             blit.setSrcOffsets({vk::Offset3D{0, 0, 0}, vk::Offset3D{mipWidth, mipHeight, 1}});
 
             blit.setSrcSubresource(vk::ImageSubresourceLayers{}
-                                       .setAspectMask(vk::ImageAspectFlagBits::eColor)
-                                       .setMipLevel(i - 1)
-                                       .setBaseArrayLayer(0)
+                                       .setAspectMask(aspectFlag)
+                                       .setMipLevel(mip - 1)
+                                       .setBaseArrayLayer(layer)
                                        .setLayerCount(1));
 
-            blit.setDstOffsets(
-                {vk::Offset3D{0, 0, 0}, vk::Offset3D{std::max(1, mipWidth / 2), std::max(1, mipHeight / 2), 1}});
+            blit.setDstOffsets({vk::Offset3D{0, 0, 0}, vk::Offset3D{nextMipWidth, nextMipHeight, 1}});
 
             blit.setDstSubresource(vk::ImageSubresourceLayers{}
-                                       .setAspectMask(vk::ImageAspectFlagBits::eColor)
-                                       .setMipLevel(i)
-                                       .setBaseArrayLayer(0)
+                                       .setAspectMask(aspectFlag)
+                                       .setMipLevel(mip)
+                                       .setBaseArrayLayer(layer)
                                        .setLayerCount(1));
-            cmd.blitImage(barrier.image, vk::ImageLayout::eTransferSrcOptimal, barrier.image,
-                          vk::ImageLayout::eTransferDstOptimal, 1, &blit, vk::Filter::eLinear);
 
-            barrier.setOldLayout(vk::ImageLayout::eTransferSrcOptimal)
-                .setNewLayout(desciredImageLayoutAfterOp)
-                .setSrcAccessMask(vk::AccessFlagBits::eTransferRead)
-                .setDstAccessMask(desiredAccesFlagAfterOp);
+            cmd.blitImage(image, vk::ImageLayout::eTransferSrcOptimal, image, vk::ImageLayout::eTransferDstOptimal, 1,
+                          &blit, vk::Filter::eLinear);
 
-            cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer, vk::PipelineStageFlagBits::eFragmentShader, {},
-                                {}, {}, barrier);
+            // The source is finished being used. The destination mip was written
+            // in CopyDestination and is now ready for its final state.
+            recordBarrier(ResourceState::CopySource, afterOpState, mip - 1);
 
-            if (mipWidth > 1)
-                mipWidth /= 2;
-            if (mipHeight > 1)
-                mipHeight /= 2;
+            recordBarrier(ResourceState::CopyDestination, afterOpState, mip);
+
+            mipWidth = nextMipWidth;
+            mipHeight = nextMipHeight;
         }
-
-        barrier.subresourceRange.setBaseMipLevel(texture.getLevel() - 1);
-
-        barrier.setOldLayout(vk::ImageLayout::eTransferDstOptimal)
-            .setNewLayout(desciredImageLayoutAfterOp)
-            .setSrcAccessMask(vk::AccessFlagBits::eTransferWrite)
-            .setDstAccessMask(desiredAccesFlagAfterOp);
-
-        cmd.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer, vk::PipelineStageFlagBits::eFragmentShader, {}, {},
-                            {}, barrier);
 
         return true;
     }

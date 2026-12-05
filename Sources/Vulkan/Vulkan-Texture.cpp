@@ -41,6 +41,9 @@ namespace TiRHI::Vulkan
 
     bool Texture::build()
     {
+        if (!onBuild())
+            return false;
+
         const vk::ImageAspectFlags aspectFlag = Vulkan::Private::imageAspectFlagBitsFromFormat(m_format);
 
         vk::ImageCreateInfo imageCreateInfo{};
@@ -113,6 +116,9 @@ namespace TiRHI::Vulkan
 
     bool Texture::build(vk::Image image, Format format)
     {
+        if (!onBuild())
+            return false;
+
         m_image = image;
         setFormat(format);
 

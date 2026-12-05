@@ -1,7 +1,13 @@
-#ifndef TITANIUM_VULKAN_PRIVATE_TRANSITION_MAKER_H
-#define TITANIUM_VULKAN_PRIVATE_TRANSITION_MAKER_H
+#ifndef TITANIUM_VULKAN_PRIVATE_TRANSITION_H
+#define TITANIUM_VULKAN_PRIVATE_TRANSITION_H
 
 #include <Vulkan/Private/RHIToVulkan.hpp>
+
+namespace TiRHI::Vulkan
+{
+    class Texture;
+    class Buffer;
+}
 
 namespace TiRHI::Vulkan::Private
 {
@@ -10,7 +16,7 @@ namespace TiRHI::Vulkan::Private
         return from != to || isWriteState(to);
     }
 
-   struct TransitionData
+    struct TransitionData
     {
         vk::PipelineStageFlags srcPipelineStageFlag;
         vk::PipelineStageFlags dstPipelineStageFlag;
@@ -21,7 +27,7 @@ namespace TiRHI::Vulkan::Private
         vk::DependencyFlags dependencyFlags;
     };
 
-   static constexpr vk::AccessFlags getAccessFlags(ResourceState state)
+    static constexpr vk::AccessFlags getAccessFlags(ResourceState state)
     {
         using Access = vk::AccessFlagBits;
 
@@ -113,6 +119,15 @@ namespace TiRHI::Vulkan::Private
     static constexpr std::array<TransitionData, ResourceStateCount * ResourceStateCount> transitionMap =
         generateStateMap();
 
+    vk::BufferMemoryBarrier makeBufferBarrier(Buffer& buffer, ResourceState current, ResourceState target);
+
+    vk::ImageMemoryBarrier makeImageBarrier(const Texture& texture, ResourceState current, ResourceState target,
+                                            uint32_t baseMipLevel, uint32_t levelCout, uint32_t baseLayer,
+                                            uint32_t layerCount);
+
+    vk::ImageMemoryBarrier makeImageBarrier(const Texture& texture, ResourceState current, ResourceState target,
+                                            const TextureSubresourceRange& range);
+
 } // namespace TiRHI::Vulkan::Private
 
-#endif // TITANIUM_VULKAN_PRIVATE_TRANSITION_MAKER_H
+#endif // TITANIUM_VULKAN_PRIVATE_TRANSITION_H

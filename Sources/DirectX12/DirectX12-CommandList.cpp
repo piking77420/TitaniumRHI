@@ -17,6 +17,7 @@
 #include <DirectX12/DirectX12-Sampler.hpp>
 #include <DirectX12/DirectX12-Buffer.hpp>
 #include <DirectX12/DirectX12-Texture.hpp>
+#include <DirectX12/Private/MipMap.hpp>
 
 static uint8_t toPixColor(float value)
 {
@@ -314,46 +315,117 @@ namespace TiRHI::DirectX12
         m_commandList->RSSetScissorRects(1, &d3d12Scissors);
     }
 
-    void CommandList::transitionResource(Texture& texture, ResourceState state)
+    void CommandList::transitionResource(Texture& texture, ResourceState state, const TextureSubresourceRange& range)
     {
-        const ResourceState current = texture.getState();
-        if (state == current)
-            return;
+        m_barriers.clear();
 
-        D3D12_RESOURCE_BARRIER barrier = {};
-        barrier.Transition.pResource = Texture::Private::getImage(texture);
-        barrier.Transition.StateBefore = Private::toDirectX12(current);
-        barrier.Transition.StateAfter = Private::toDirectX12(state);
-        barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+        const UINT baseMip = static_cast<UINT>(range.getBaseMipLevel());
+        const UINT mipCount = range.getMipLevelCount() == TextureSubresourceRange::All
+                                  ? static_cast<UINT>(texture.getLevel())
+                                  : static_cast<UINT>(range.getMipLevelCount());
+        const UINT baseLayer = static_cast<UINT>(range.getBaseArrayLayer());
+        const UINT layerCount = range.getArrayLayerCount() == TextureSubresourceRange::All
+                                    ? static_cast<UINT>(texture.getLayer())
+                                    : static_cast<UINT>(range.getArrayLayerCount());
+        const UINT basePlane = 0;
+        const UINT planeCount = 1;
 
-        if (barrier.Transition.StateBefore == barrier.Transition.StateAfter)
+        const UINT totalMips = static_cast<UINT>(texture.getLevel());
+        const UINT totalLayers = static_cast<UINT>(texture.getLayer());
+        const bool wholeTexture = baseMip == 0 && mipCount == totalMips && baseLayer == 0 && layerCount == totalLayers;
+
+        const auto uniformState = texture.getUniformState(range);
+        const auto after = Private::toDirectX12(state);
+        auto* resource = Texture::Private::getImage(texture);
+
+        const auto appendBarrier = [&](D3D12_RESOURCE_STATES before, UINT subresource)
         {
-            texture.setState(state);
-            return;
+            D3D12_RESOURCE_BARRIER barrier{};
+            barrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
+            barrier.Transition.StateBefore = before;
+            barrier.Transition.StateAfter = after;
+            barrier.Transition.pResource = resource;
+            barrier.Transition.Subresource = subresource;
+
+            if (before == after)
+            {
+                // this is needed to make unorder acces visible
+                if (before == D3D12_RESOURCE_STATES::D3D12_RESOURCE_STATE_UNORDERED_ACCESS)
+                {
+                    barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
+                    m_barriers.push_back(barrier);
+                }
+            }
+            else
+            {
+                barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+
+                m_barriers.push_back(barrier);
+            }
+        };
+
+        if (wholeTexture && uniformState)
+        {
+            appendBarrier(Private::toDirectX12(*uniformState), D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES);
+        }
+        else
+        {
+            constexpr UINT planeSlice = 0;
+            // reserve for range
+            m_barriers.reserve(static_cast<size_t>(mipCount) * static_cast<size_t>(layerCount));
+            for (UINT layer = baseLayer; layer < baseLayer + layerCount; ++layer)
+            {
+                for (UINT mip = baseMip; mip < baseMip + mipCount; ++mip)
+                {
+                    const ResourceState before = uniformState ? *uniformState : texture.getState(mip, layer);
+
+                    appendBarrier(Private::toDirectX12(before),
+                                  calcSubresource(mip, layer, planeSlice, totalMips, totalLayers));
+                }
+            }
         }
 
-        m_commandList->ResourceBarrier(1, &barrier);
-        texture.setState(state);
-        trackResource(texture);
+        if (!m_barriers.empty())
+        {
+            m_commandList->ResourceBarrier(static_cast<UINT>(m_barriers.size()), m_barriers.data());
+            trackResource(texture);
+        }
+
+        texture.setState(range, state);
+    }
+
+    void CommandList::transitionResource(Texture& texture, ResourceState state)
+    {
+        return transitionResource(texture, state, TextureSubresourceRange{});
     }
 
     void CommandList::transitionResource(Buffer& buffer, ResourceState state)
     {
         const ResourceState current = buffer.getState();
-        if (state == current)
-            return;
+        const D3D12_RESOURCE_STATES stateBefore = Private::toDirectX12(current);
+        const D3D12_RESOURCE_STATES stateAfter = Private::toDirectX12(state);
+        ID3D12Resource* resource = buffer.getNativeBufferFrame();
 
-        D3D12_RESOURCE_BARRIER barrier = {};
-        barrier.Transition.pResource = buffer.getNativeBufferFrame();
-        barrier.Transition.StateBefore = Private::toDirectX12(current);
-        barrier.Transition.StateAfter = Private::toDirectX12(state);
-        barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-
-        if (barrier.Transition.StateBefore == barrier.Transition.StateAfter)
+        if (stateBefore == stateAfter) // Undle state uav uav as barrier
         {
+            if (stateBefore == D3D12_RESOURCE_STATE_UNORDERED_ACCESS)
+            {
+                D3D12_RESOURCE_BARRIER barrier{};
+                barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_UAV;
+                barrier.UAV.pResource = resource;
+                m_commandList->ResourceBarrier(1, &barrier);
+                trackResource(buffer);
+            }
+
             buffer.setState(state);
             return;
         }
+
+        D3D12_RESOURCE_BARRIER barrier{};
+        barrier.Transition.pResource = resource;
+        barrier.Transition.StateBefore = stateBefore;
+        barrier.Transition.StateAfter = stateAfter;
+        barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
 
         m_commandList->ResourceBarrier(1, &barrier);
         buffer.setState(state);
@@ -681,8 +753,6 @@ namespace TiRHI::DirectX12
         if (!m_commandList || !texture || data.empty())
             return;
 
-        assert(texture.getState() == ResourceState::CopyDestination);
-
         ID3D12Resource* dstResource = Texture::Private::getImage(texture);
         ID3D12Device* device = getDevice().getNativeDevice().Get();
 
@@ -737,6 +807,28 @@ namespace TiRHI::DirectX12
 
         m_commandList->CopyTextureRegion(&destination, 0, 0, 0, &source, nullptr);
         trackResource(std::move(staging));
+    }
+
+    void CommandList::generateMipmaps(Texture& texture, ResourceState stateAfterOp)
+    {
+        ID3D12GraphicsCommandList4* cmdList = m_commandList.Get();
+        ID3D12Device* device = getDevice().getNativeDevice().Get();
+
+        if (!device || !cmdList)
+            return;
+
+        std::span rhiResourceStates = texture.getStates();
+        std::vector<D3D12_RESOURCE_STATES> resourceState;
+        resourceState.reserve(rhiResourceStates.size());
+
+        for (const auto& rhiResourceState : rhiResourceStates)
+            resourceState.emplace_back(Private::toDirectX12(rhiResourceState));
+
+        Device::Private::getMipMapGenerator(getDevice())
+            .record(*device, *cmdList, texture, resourceState, Private::toDirectX12(stateAfterOp));
+
+        texture.setState(stateAfterOp);
+        trackResource(texture);
     }
 
     void CommandList::uploadBuffer(Buffer& buffer, uint64_t offset, std::span<const std::byte> data)
