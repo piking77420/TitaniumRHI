@@ -142,10 +142,18 @@ namespace TiRHI
         {
             const uint32_t baseLayer = range.getBaseArrayLayer();
             const uint32_t baseMip = range.getBaseMipLevel();
-            const uint32_t layerCount = std::min(range.getArrayLayerCount(), getLayer());
-            const uint32_t mipCount = std::min(range.getArrayLayerCount(), getLevel());
+            if (baseLayer >= getLayer() || baseMip >= getLevel())
+                return std::nullopt;
 
-            if (layerCount == 0 || mipCount == 0)
+            const uint32_t layerCount = range.getArrayLayerCount() == TextureSubresourceRange::All
+                                            ? getLayer() - baseLayer
+                                            : range.getArrayLayerCount();
+            const uint32_t mipCount = range.getMipLevelCount() == TextureSubresourceRange::All
+                                          ? getLevel() - baseMip
+                                          : range.getMipLevelCount();
+
+            if (layerCount == 0 || mipCount == 0 || layerCount > getLayer() - baseLayer ||
+                mipCount > getLevel() - baseMip)
                 return std::nullopt;
 
             const ResourceState first = getState(baseMip, baseLayer);
@@ -223,6 +231,37 @@ namespace TiRHI
             }
 
             return static_cast<T&>(*this);
+        }
+
+        bool isValidRange(const TextureSubresourceRange& range) const
+        {
+            const uint32_t baseLayer = range.getBaseArrayLayer();
+            const uint32_t baseMip = range.getBaseMipLevel();
+            if (baseLayer >= getLayer() || baseMip >= getLevel())
+            {
+                RHI_LOG_ERROR(std::format(L"Cannot transition texture '{}': subresource range is out of bounds.",
+                                          this->getNameW()),
+                              T::Api);
+                return false;
+            }
+
+            const uint32_t layerCount = range.getArrayLayerCount() == TextureSubresourceRange::All
+                                            ? getLayer() - baseLayer
+                                            : range.getArrayLayerCount();
+            const uint32_t mipCount = range.getMipLevelCount() == TextureSubresourceRange::All
+                                          ? getLevel() - baseMip
+                                          : range.getMipLevelCount();
+
+            if (layerCount == 0 || mipCount == 0 || layerCount > getLayer() - baseLayer ||
+                mipCount > getLevel() - baseMip)
+            {
+                RHI_LOG_ERROR(std::format(L"Cannot transition texture '{}': subresource range is out of bounds.",
+                                          this->getNameW()),
+                              T::Api);
+                return false;
+            }
+
+            return true;
         }
 
         bool onBuild()

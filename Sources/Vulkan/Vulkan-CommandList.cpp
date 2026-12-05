@@ -274,6 +274,8 @@ namespace TiRHI::Vulkan
         {
             return;
         }
+        if (!texture.isValidRange(textureSubresourceRange))
+            return;
         assert(state != ResourceState::CopyDestination ||
                (texture.getFlags() & TextureFlags::CopyDestination) != TextureFlags::None);
 
@@ -300,19 +302,22 @@ namespace TiRHI::Vulkan
         {
             std::map<ResourceState, std::vector<vk::ImageMemoryBarrier>> barriersByOldState;
 
-            for (uint32_t layer = 0; layer < texture.getLayer(); layer++)
+            const uint32_t baseLayer = textureSubresourceRange.getBaseArrayLayer();
+            const uint32_t layerCount = textureSubresourceRange.getArrayLayerCount();
+            const uint32_t baseLevel = textureSubresourceRange.getBaseMipLevel();
+            const uint32_t levelCount = textureSubresourceRange.getMipLevelCount();
+
+            for (uint32_t layer = baseLayer; layer < baseLayer + layerCount; layer++)
             {
-                for (uint32_t mip = 0; mip < texture.getLevel(); mip++)
+                for (uint32_t mip = baseLevel; mip < baseLevel + levelCount; mip++)
                 {
                     const ResourceState oldState = texture.getState(mip, layer);
                     if (!Vulkan::Private::requiresBarrier(oldState, state))
                         continue;
 
                     // suboptimal but is ok
-                    const uint32_t levelCount = 1;
-                    const uint32_t layerCount = 1;
                     barriersByOldState[oldState].emplace_back(
-                        makeImageBarrier(texture, oldState, state, mip, levelCount, layer, layerCount));
+                        makeImageBarrier(texture, oldState, state, mip, 1, layer, 1));
                 }
             }
 
@@ -320,7 +325,7 @@ namespace TiRHI::Vulkan
                 recordBarriers(oldState, barriers);
         }
 
-        texture.setState(state);
+        texture.setState(textureSubresourceRange, state);
         trackResource(texture);
     }
 
@@ -578,7 +583,7 @@ namespace TiRHI::Vulkan
             .setBufferRowLength(0)
             .setBufferImageHeight(0)
             .setImageSubresource(vk::ImageSubresourceLayers{}
-                                     .setAspectMask(vk::ImageAspectFlagBits::eColor)
+                                     .setAspectMask(Vulkan::Private::imageAspectFlagBitsFromFormat(texture.getFormat()))
                                      .setMipLevel(0)
                                      .setBaseArrayLayer(0)
                                      .setLayerCount(1))
@@ -612,20 +617,26 @@ namespace TiRHI::Vulkan
     {
         assert((texture.getFlags() & TextureFlags::GenerateMipmaps) != TextureFlags::None);
 
-        if (texture.getLevel() == 0)
+        if (texture.getLevel() <= 1) // no mip map
         {
             return;
         }
 
         // First texture shoudle be in CopySource in order to support blit op
         TextureSubresourceRange textureSubresourceRange{};
-        textureSubresourceRange.setMipLevelCount(1).setArrayLayerCount(1);
+        textureSubresourceRange.setMipLevelCount(1);
         transitionResource(texture, ResourceState::CopySource, textureSubresourceRange);
+
+        textureSubresourceRange.setBaseMipLevel(1).setMipLevelCount(texture.getLevel() - 1);
+        transitionResource(texture, ResourceState::CopyDestination, textureSubresourceRange);
 
         const vk::ImageLayout desciredImageLayoutAfterOp = Vulkan::Private::toVulkanImageLayout(stateAfterOp);
 
-        Vulkan::Private::generateMipMap(texture, getDevice().getNativePhysicalDevice(), getcurrentFrameCmb(),
-                                        stateAfterOp);
+        if (!Vulkan::Private::generateMipMap(texture, getDevice().getNativePhysicalDevice(), getcurrentFrameCmb(),
+                                             stateAfterOp))
+        {
+            RHI_LOG_ERROR(L"Failed to generateMipMap", Api);
+        }
 
         texture.setState(stateAfterOp);
         trackResource(texture);

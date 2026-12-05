@@ -214,6 +214,10 @@ namespace TiRHI::DirectX12::Private
 
             const auto srcBefore = srcMip == 0 ? initialStates[0] : uavState;
             transitionMip(cmdList, *resource, srcMip, srcBefore, srvState);
+            // If the previous sub resource was un UAV
+            // we instead put an D3D12_RESOURCE_BARRIER_TYPE_UAV wich is different of
+            // D3D12_RESOURCE_BARRIER_TYPE_TRANSITION that allow the previous UAV operation to be visible
+            // for instance drawing an rasterize triangle before
             if (initialStates[dstMip] == uavState)
             {
                 D3D12_RESOURCE_BARRIER barrier{};
@@ -234,8 +238,8 @@ namespace TiRHI::DirectX12::Private
             uavGpuHandle.ptr += static_cast<UINT64>(descriptorStride) * dstMip;
             cmdList.SetComputeRootDescriptorTable(1, uavGpuHandle);
 
-            const UINT width = static_cast<UINT>(desc.Width) >> dstMip;
-            const UINT height = desc.Height >> dstMip;
+            const UINT width = static_cast<UINT>(desc.Width) > 1 ? static_cast<UINT>(desc.Width) / 2 : 1;
+            const UINT height = static_cast<UINT>(desc.Height) > 1 ? static_cast<UINT>(desc.Height) / 2 : 1;
             cmdList.Dispatch(width ? (width + localSize - 1) / localSize : 1,
                              height ? (height + localSize - 1) / localSize : 1, 1);
         }

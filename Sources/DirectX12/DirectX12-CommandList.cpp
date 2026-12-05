@@ -317,6 +317,9 @@ namespace TiRHI::DirectX12
 
     void CommandList::transitionResource(Texture& texture, ResourceState state, const TextureSubresourceRange& range)
     {
+        if (!texture.isValidRange(range))
+            return;
+
         m_barriers.clear();
 
         const UINT baseMip = static_cast<UINT>(range.getBaseMipLevel());
