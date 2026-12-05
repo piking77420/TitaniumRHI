@@ -12,6 +12,9 @@
 #include <Vulkan/Private/Transition.hpp>
 #include <Vulkan/Private/RHIToVulkan.hpp>
 #include <Vulkan/Private/StaginBuffer.hpp>
+#include <Vulkan/Vulkan-CommandList.hpp>
+
+#include <Vulkan/Private/MipMap.hpp>
 
 namespace TiRHI::Vulkan
 {
@@ -119,7 +122,8 @@ namespace TiRHI::Vulkan
 
     void CommandList::beginTimeStamp(std::string_view name)
     {
-        Device::Private::getTimeStampManager(getDevice()).onNewTimeStamp(getcurrentFrameCmb(), name, getRHI().getCurrentFrame());
+        Device::Private::getTimeStampManager(getDevice())
+            .onNewTimeStamp(getcurrentFrameCmb(), name, getRHI().getCurrentFrame());
     }
 
     void CommandList::endTimeStamp()
@@ -261,42 +265,86 @@ namespace TiRHI::Vulkan
         getcurrentFrameCmb().setScissor(0, scissor);
     }
 
-    void CommandList::transitionResource(Texture& texture, const ResourceState state)
+    void CommandList::transitionResource(Texture& texture, const ResourceState state,
+                                         const TextureSubresourceRange& textureSubresourceRange)
     {
-        if (state != ResourceState::Undefined)
+        using namespace Private;
+
+        if (Texture::Private::getImage(texture) == VK_NULL_HANDLE || state == ResourceState::Undefined)
         {
-            const ResourceState currentState = texture.getState();
-            if (Texture::Private::getImage(texture) == VK_NULL_HANDLE) [[unlikely]]
-                return;
-
-            if (state == ResourceState::CopyDestination) [[unlikely]]
-                assert((texture.getFlags() & TextureFlags::CopyDestination) != TextureFlags::None);
-
-            using namespace Private;
-
-            const TransitionData& transitionData = transitionMap[getResourceCombinaisonIndex(currentState, state)];
-
-            const vk::ImageMemoryBarrier barrier = makeImageBarrier(texture, currentState, state);
-
-            getcurrentFrameCmb().pipelineBarrier(transitionData.srcPipelineStageFlag,
-                                                 transitionData.dstPipelineStageFlag, transitionData.dependencyFlags,
-                                                 {}, {}, barrier);
+            return;
         }
-        texture.setState(state);
+        if (!texture.isValidRange(textureSubresourceRange))
+            return;
+        assert(state != ResourceState::CopyDestination ||
+               (texture.getFlags() & TextureFlags::CopyDestination) != TextureFlags::None);
+
+        assert(state != ResourceState::UnorderedAccess ||
+               (texture.getFlags() & TextureFlags::UnorderedAccess) != TextureFlags::None);
+
+        const auto recordBarriers = [&](ResourceState oldState, const auto& barriers)
+        {
+            const TransitionData& transition = transitionMap[getResourceCombinaisonIndex(oldState, state)];
+
+            getcurrentFrameCmb().pipelineBarrier(transition.srcPipelineStageFlag, transition.dstPipelineStageFlag,
+                                                 transition.dependencyFlags, {}, {}, barriers);
+        };
+
+        if (const auto uniformState = texture.getUniformState(textureSubresourceRange))
+        {
+            if (Vulkan::Private::requiresBarrier(*uniformState, state))
+            {
+                const auto barrier = makeImageBarrier(texture, *uniformState, state, textureSubresourceRange);
+                recordBarriers(*uniformState, barrier);
+            }
+        }
+        else
+        {
+            std::map<ResourceState, std::vector<vk::ImageMemoryBarrier>> barriersByOldState;
+
+            const uint32_t baseLayer = textureSubresourceRange.getBaseArrayLayer();
+            const uint32_t layerCount = textureSubresourceRange.getArrayLayerCount();
+            const uint32_t baseLevel = textureSubresourceRange.getBaseMipLevel();
+            const uint32_t levelCount = textureSubresourceRange.getMipLevelCount();
+
+            for (uint32_t layer = baseLayer; layer < baseLayer + layerCount; layer++)
+            {
+                for (uint32_t mip = baseLevel; mip < baseLevel + levelCount; mip++)
+                {
+                    const ResourceState oldState = texture.getState(mip, layer);
+                    if (!Vulkan::Private::requiresBarrier(oldState, state))
+                        continue;
+
+                    // suboptimal but is ok
+                    barriersByOldState[oldState].emplace_back(
+                        makeImageBarrier(texture, oldState, state, mip, 1, layer, 1));
+                }
+            }
+
+            for (const auto& [oldState, barriers] : barriersByOldState)
+                recordBarriers(oldState, barriers);
+        }
+
+        texture.setState(textureSubresourceRange, state);
         trackResource(texture);
+    }
+
+    void CommandList::transitionResource(Texture& texture, ResourceState state)
+    {
+        transitionResource(texture, state, TextureSubresourceRange{});
     }
 
     void CommandList::transitionResource(Buffer& buffer, ResourceState state)
     {
-        if (state != ResourceState::Undefined)
+        if (buffer.getVkBufferFrame() == VK_NULL_HANDLE) [[unlikely]]
         {
-            const ResourceState currentState = buffer.getState();
+            RHI_LOG_ERROR(L"Cannot transition buffer: the Vulkan buffer handle is null.", Api);
+            return;
+        }
 
-            if (buffer.getVkBufferFrame() == VK_NULL_HANDLE) [[unlikely]]
-            {
-                RHI_LOG_ERROR(L"Cannot transition buffer: the Vulkan buffer handle is null.", Api);
-                return;
-            }
+        const ResourceState currentState = buffer.getState();
+        if (state != ResourceState::Undefined && Vulkan::Private::requiresBarrier(currentState, state))
+        {
 
             if (!isValidBufferState(state))
             {
@@ -436,7 +484,6 @@ namespace TiRHI::Vulkan
 
     void CommandList::drawIndirect(Buffer& buffer, uint64_t offset, uint32_t drawCount)
     {
-        assert(buffer.getState() == ResourceState::IndirectArgument);
         assert((buffer.getUsage() & TiRHI::BufferUsage::Indirect) != TiRHI::BufferUsage::None);
 
         if (!buffer) [[unlikely]]
@@ -456,7 +503,6 @@ namespace TiRHI::Vulkan
 
     void CommandList::drawIndexedIndirect(Buffer& buffer, uint64_t offset, uint32_t drawCount)
     {
-        assert(buffer.getState() == ResourceState::IndirectArgument);
         assert((buffer.getUsage() & TiRHI::BufferUsage::Indirect) != TiRHI::BufferUsage::None);
 
         if (!buffer) [[unlikely]]
@@ -531,14 +577,13 @@ namespace TiRHI::Vulkan
         if (!texture) [[unlikely]]
             return;
 
-        assert(texture.getState() == ResourceState::CopyDestination);
         std::array<vk::BufferImageCopy, 1> bufferImageCopy{};
         bufferImageCopy[0]
             .setBufferOffset(0)
             .setBufferRowLength(0)
             .setBufferImageHeight(0)
             .setImageSubresource(vk::ImageSubresourceLayers{}
-                                     .setAspectMask(vk::ImageAspectFlagBits::eColor)
+                                     .setAspectMask(Vulkan::Private::imageAspectFlagBitsFromFormat(texture.getFormat()))
                                      .setMipLevel(0)
                                      .setBaseArrayLayer(0)
                                      .setLayerCount(1))
@@ -568,6 +613,35 @@ namespace TiRHI::Vulkan
         trackResource(texture);
     }
 
+    void CommandList::generateMipmaps(Texture& texture, ResourceState stateAfterOp)
+    {
+        assert((texture.getFlags() & TextureFlags::GenerateMipmaps) != TextureFlags::None);
+
+        if (texture.getLevel() <= 1) // no mip map
+        {
+            return;
+        }
+
+        // First texture shoudle be in CopySource in order to support blit op
+        TextureSubresourceRange textureSubresourceRange{};
+        textureSubresourceRange.setMipLevelCount(1);
+        transitionResource(texture, ResourceState::CopySource, textureSubresourceRange);
+
+        textureSubresourceRange.setBaseMipLevel(1).setMipLevelCount(texture.getLevel() - 1);
+        transitionResource(texture, ResourceState::CopyDestination, textureSubresourceRange);
+
+        const vk::ImageLayout desciredImageLayoutAfterOp = Vulkan::Private::toVulkanImageLayout(stateAfterOp);
+
+        if (!Vulkan::Private::generateMipMap(texture, getDevice().getNativePhysicalDevice(), getcurrentFrameCmb(),
+                                             stateAfterOp))
+        {
+            RHI_LOG_ERROR(L"Failed to generateMipMap", Api);
+        }
+
+        texture.setState(stateAfterOp);
+        trackResource(texture);
+    }
+
     void CommandList::uploadBuffer(Buffer& buffer, uint64_t offset, std::span<const std::byte> data)
     {
         if (!buffer) [[unlikely]]
@@ -575,8 +649,6 @@ namespace TiRHI::Vulkan
 
         if (data.empty())
             return;
-
-        assert(buffer.getState() == ResourceState::CopyDestination);
 
         assert(offset <= buffer.getSize());
         assert(data.size_bytes() <= buffer.getSize() - offset);
@@ -609,54 +681,6 @@ namespace TiRHI::Vulkan
     vk::CommandBuffer CommandList::getcurrentFrameCmb() const
     {
         return m_commandBuffer[getRHI().getCurrentFrame()].get();
-    }
-
-    vk::ImageMemoryBarrier CommandList::makeImageBarrier(Texture& texture, ResourceState current, ResourceState target)
-    {
-        using namespace Private;
-
-        // TODO be able to choose level an layer
-        vk::ImageSubresourceRange range{};
-        range.aspectMask = imageAspectFlagBitsFromFormat(texture.getFormat());
-        range.baseMipLevel = 0;
-        range.levelCount = VK_REMAINING_MIP_LEVELS;
-        range.baseArrayLayer = 0;
-        range.layerCount = VK_REMAINING_ARRAY_LAYERS;
-
-        vk::ImageMemoryBarrier barrier{};
-
-        barrier.oldLayout = Vulkan::Private::toVulkanImageLayout(current);
-        barrier.newLayout = Vulkan::Private::toVulkanImageLayout(target);
-
-        barrier.srcAccessMask = getAccessMask(current);
-        barrier.dstAccessMask = getAccessMask(target);
-
-        barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-
-        barrier.image = Texture::Private::getImage(texture);
-        barrier.subresourceRange = range;
-
-        return barrier;
-    }
-
-    vk::BufferMemoryBarrier CommandList::makeBufferBarrier(Buffer& buffer, ResourceState current, ResourceState target)
-    {
-        using namespace Private;
-
-        vk::BufferMemoryBarrier barrier{};
-
-        barrier.srcAccessMask = getAccessMask(current);
-        barrier.dstAccessMask = getAccessMask(target);
-
-        barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-
-        barrier.buffer = buffer.getVkBufferFrame();
-        barrier.offset = 0;
-        barrier.size = VK_WHOLE_SIZE;
-
-        return barrier;
     }
 
     void CommandList::markResourceFrame(uint64_t submisionValue)
@@ -725,7 +749,7 @@ namespace TiRHI::Vulkan
     {
         m_trackedResources.emplace_back(&renderTargets);
 
-            // set submitted value
+        // set submitted value
         for (Texture* texture : renderTargets.getColorAttachements())
         {
             if (texture)

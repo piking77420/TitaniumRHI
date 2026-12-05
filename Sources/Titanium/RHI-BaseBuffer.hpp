@@ -1,12 +1,12 @@
 #ifndef TITANIUM_BASE_BUFFER_H
 #define TITANIUM_BASE_BUFFER_H
 
-#include <Titanium/RHI-Resource.hpp>
+#include <Titanium/RHI-Object.hpp>
 
 namespace TiRHI
 {
     template<typename T, typename TDevice>
-    class BaseBuffer : public Resource<T, TDevice>
+    class BaseBuffer : public Object<T, TDevice>
     {
     public:
         using _Derived = T;
@@ -17,7 +17,7 @@ namespace TiRHI
         BaseBuffer(BaseBuffer&&) noexcept = default;
         BaseBuffer& operator=(BaseBuffer&&) noexcept = default;
         BaseBuffer(TDevice& device)
-            : Resource<T, TDevice>(device)
+            : Object<T, TDevice>(device)
         {
             static_assert(std::derived_from<T, BaseBuffer<T, _Device>>);
         }
@@ -123,6 +123,17 @@ namespace TiRHI
             std::byte* data{nullptr};
         };
 
+        ResourceState getState() const
+        {
+            return m_state;
+        }
+
+        _Derived& setState(ResourceState resourceState)
+        {
+            m_state = resourceState;
+            return static_cast<_Derived&>(*this);
+        }
+
     protected:
         uint64_t m_size = {};
 
@@ -131,6 +142,8 @@ namespace TiRHI
         BufferMemoryType m_memoryType{};
 
         BufferUpdateMode m_updateMode;
+
+        ResourceState m_state = ResourceState::Undefined;
     };
 
 } // namespace TiRHI

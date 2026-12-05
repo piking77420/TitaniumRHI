@@ -70,6 +70,9 @@ namespace TiRHI::DirectX12
 
     bool Texture::build()
     {
+        if (!onBuild())
+            return false;
+
         D3D12MA::ALLOCATION_DESC allocDesc = {};
         allocDesc.HeapType = D3D12_HEAP_TYPE_DEFAULT;
 
@@ -77,8 +80,8 @@ namespace TiRHI::DirectX12
         desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
         desc.Width = static_cast<UINT64>(getWidth());
         desc.Height = static_cast<UINT64>(getHeight());
-        desc.DepthOrArraySize = 1;
-        desc.MipLevels = 1;
+        desc.DepthOrArraySize = getLayer();
+        desc.MipLevels = getLevel();
         desc.Format = DirectX12::Private::toDirectX12(getFormat());
         desc.SampleDesc.Count = 1;
         desc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
@@ -104,6 +107,9 @@ namespace TiRHI::DirectX12
 
     bool Texture::build(MComPtr<ID3D12Resource> image)
     {
+        if (!onBuild())
+            return false;
+
         m_image = image;
         const std::wstring name = getNameW();
         m_image->SetName(name.data());
@@ -116,8 +122,15 @@ namespace TiRHI::DirectX12
         bool isOk = true;
         auto& device = getDevice();
         MComPtr<ID3D12Device> nativeDevice = device.getNativeDevice();
-
+        const UINT descriptorStrideCBV_SRV_UAV =
+            nativeDevice->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
         const bool isDepth = isDepthFormat(getFormat());
+        const uint32_t subResourceCount = getLayer() * getLevel();
+        const D3D12_RESOURCE_DESC resourceDesc = m_image->GetDesc();
+        const bool generateMipmaps = (getFlags() & TextureFlags::GenerateMipmaps) != TextureFlags::None;
+
+        // TODO use lambda
+        // OR REFACTOR
 
         // RTV / DSV
         if ((getFlags() & TextureFlags::RenderTarget) != TextureFlags::None)
@@ -163,12 +176,16 @@ namespace TiRHI::DirectX12
         }
 
         // SRV
-        if ((getFlags() & TextureFlags::ShaderResource) != TextureFlags::None)
+        if ((getFlags() & TextureFlags::ShaderResource) != TextureFlags::None ||
+            generateMipmaps)
         {
-            m_shaderRenderView = Device::Private::getDescriptorAllocatorCbvSrvUav(device).create(device);
+            const uint32_t descriptorCount = subResourceCount + (generateMipmaps ? 1 : 0);
+            m_shaderRenderView =
+                Device::Private::getDescriptorAllocatorCbvSrvUav(device).create(device, descriptorCount);
 
             if (m_shaderRenderView)
             {
+                D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = m_shaderRenderView->cpuHandle;
                 D3D12_SHADER_RESOURCE_VIEW_DESC desc{};
 
                 desc.Format = isDepth ? DirectX12::Private::toDirectX12SRVFormat(getFormat())
@@ -178,11 +195,20 @@ namespace TiRHI::DirectX12
                 desc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
 
                 desc.Texture2D.MostDetailedMip = 0;
-                desc.Texture2D.MipLevels = m_image->GetDesc().MipLevels;
+                desc.Texture2D.MipLevels = resourceDesc.MipLevels;
                 desc.Texture2D.PlaneSlice = 0;
                 desc.Texture2D.ResourceMinLODClamp = 0.0f;
 
-                nativeDevice->CreateShaderResourceView(m_image.Get(), &desc, m_shaderRenderView->cpuHandle);
+                nativeDevice->CreateShaderResourceView(m_image.Get(), &desc, cpuHandle); // create base one
+                desc.Texture2D.MipLevels = 1;
+
+                const UINT firstMip = generateMipmaps ? 0 : 1;
+                for (UINT srcMip = firstMip; srcMip < resourceDesc.MipLevels; ++srcMip)
+                {
+                    cpuHandle.ptr += descriptorStrideCBV_SRV_UAV;
+                    desc.Texture2D.MostDetailedMip = srcMip;
+                    nativeDevice->CreateShaderResourceView(m_image.Get(), &desc, cpuHandle);
+                }
             }
             else
             {
@@ -190,22 +216,28 @@ namespace TiRHI::DirectX12
             }
         }
 
-        if ((getFlags() & TextureFlags::UnorderedAccess) != TextureFlags::None)
+        if ((getFlags() & TextureFlags::UnorderedAccess) != TextureFlags::None ||
+            (getFlags() & TextureFlags::GenerateMipmaps) !=
+                TextureFlags::None) // we need uav because there is no blit cmd in d3d12 so generate mip map is emulated
         {
-            m_unorderedAccessView = Device::Private::getDescriptorAllocatorCbvSrvUav(device).create(device);
+            m_unorderedAccessView =
+                Device::Private::getDescriptorAllocatorCbvSrvUav(device).create(device, subResourceCount);
 
             if (m_unorderedAccessView)
             {
-                D3D12_UNORDERED_ACCESS_VIEW_DESC desc{};
+                D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = m_unorderedAccessView->cpuHandle;
 
-                // Must be a UAV-compatible format; no depth or sRGB format.
+                D3D12_UNORDERED_ACCESS_VIEW_DESC desc{};
                 desc.Format = DirectX12::Private::toDirectX12(getFormat());
                 desc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
-                desc.Texture2D.MipSlice = 0;
                 desc.Texture2D.PlaneSlice = 0;
 
-                nativeDevice->CreateUnorderedAccessView(m_image.Get(), nullptr, &desc,
-                                                        m_unorderedAccessView->cpuHandle);
+                for (UINT mip = 0; mip < resourceDesc.MipLevels; ++mip)
+                {
+                    desc.Texture2D.MipSlice = mip;
+                    nativeDevice->CreateUnorderedAccessView(m_image.Get(), nullptr, &desc, cpuHandle);
+                    cpuHandle.ptr += descriptorStrideCBV_SRV_UAV;
+                }
             }
             else
             {

@@ -323,7 +323,8 @@ namespace TiRHI::DirectX12::Private
             dx12Flags |= isDepth ? D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL : D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
         }
 
-        if ((flags & TextureFlags::UnorderedAccess) != TextureFlags::None)
+        if ((flags & TextureFlags::UnorderedAccess) != TextureFlags::None ||
+            (flags & TextureFlags::GenerateMipmaps) != TextureFlags::None)
         {
             if (isDepth)
             {

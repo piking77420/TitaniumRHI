@@ -111,13 +111,13 @@ namespace TiRHI
     };
     IMPLEMENT_TO_STRING_TITANIUM(RhiApi, RHI_API_LIST)
 
-#define RHI_ADAPTER_FEATURES_LIST(X)                                                                         \
-    X(None)                                                                                                  \
-    X(DrawIndirect)                                                                                          \
-    X(DynamicRendering)                                                                                      \
-    X(RayQuery)                                                                                              \
-    X(RayTracingPipeline)                                                                                    \
-    X(MeshShader)                                                                                            \
+#define RHI_ADAPTER_FEATURES_LIST(X)                                                                                   \
+    X(None)                                                                                                            \
+    X(DrawIndirect)                                                                                                    \
+    X(DynamicRendering)                                                                                                \
+    X(RayQuery)                                                                                                        \
+    X(RayTracingPipeline)                                                                                              \
+    X(MeshShader)
 
     enum struct AdapterFeatures : uint64_t
     {
@@ -332,6 +332,62 @@ namespace TiRHI
 #define X(name) name,
         RHI_RESOURCE_STATE_LIST(X)
 #undef X
+    };
+
+    struct TextureSubresourceRange
+    {
+        static constexpr uint32_t All = UINT32_MAX;
+
+        [[nodiscard]] constexpr uint32_t getBaseMipLevel() const noexcept
+        {
+            return m_baseMipLevel;
+        }
+
+        [[nodiscard]] constexpr uint32_t getMipLevelCount() const noexcept
+        {
+            return m_mipLevelCount;
+        }
+
+        [[nodiscard]] constexpr uint32_t getBaseArrayLayer() const noexcept
+        {
+            return m_baseArrayLayer;
+        }
+
+        [[nodiscard]] constexpr uint32_t getArrayLayerCount() const noexcept
+        {
+            return m_arrayLayerCount;
+        }
+
+        constexpr TextureSubresourceRange& setBaseMipLevel(uint32_t value) noexcept
+        {
+            m_baseMipLevel = value;
+            return *this;
+        }
+
+        constexpr TextureSubresourceRange& setMipLevelCount(uint32_t value) noexcept
+        {
+            m_mipLevelCount = value;
+            return *this;
+        }
+
+        constexpr TextureSubresourceRange& setBaseArrayLayer(uint32_t value) noexcept
+        {
+            m_baseArrayLayer = value;
+            return *this;
+        }
+
+        constexpr TextureSubresourceRange& setArrayLayerCount(uint32_t value) noexcept
+        {
+            m_arrayLayerCount = value;
+            return *this;
+        }
+
+    private:
+        uint32_t m_baseMipLevel = 0;
+        uint32_t m_mipLevelCount = All;
+
+        uint32_t m_baseArrayLayer = 0;
+        uint32_t m_arrayLayerCount = All;
     };
 
     [[nodiscard]] constexpr bool isWriteState(ResourceState state)
@@ -645,7 +701,8 @@ namespace TiRHI
     X(RenderTarget, 1u << 1)                                                                                           \
     X(UnorderedAccess, 1u << 3)                                                                                        \
     X(CopySource, 1u << 4)                                                                                             \
-    X(CopyDestination, 1u << 5)
+    X(CopyDestination, 1u << 5)                                                                                        \
+    X(GenerateMipmaps, 1u << 6)
 
     enum struct TextureFlags : uint32_t
     {

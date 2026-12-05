@@ -8,12 +8,15 @@ target_sources(
         Private/DescriptorSetHandle.hpp
         Private/DeviceQueueFamily.cpp
         Private/DeviceQueueFamily.hpp
+        Private/MipMap.cpp
+        Private/MipMap.hpp
         Private/StaginBuffer.cpp
         Private/StaginBuffer.hpp
         Private/TimeStampManager.cpp
         Private/TimeStampManager.hpp
         Private/RHIToVulkan.cpp
         Private/RHIToVulkan.hpp
+        Private/Transition.cpp
         Private/Transition.hpp
         Private/VulkanToRHI.cpp
         Private/VulkanToRHI.hpp

@@ -27,12 +27,11 @@ namespace TiRHI::DirectX12
     class GraphicPipeline;
     class ComputePipeline;
     class DescriptorSet;
-
-    using TrackedResource = std::variant<Texture*, Sampler*, std::pair<Buffer*, uint32_t>, GraphicPipeline*,
-                                         ComputePipeline*, Private::StagingBuffer>;
+    class Texture;
+    class Buffer;
 
     class CommandList : public BaseCommandList<CommandList, Device, RenderTargets, RenderPassDescriptor,
-                                               GraphicPipeline, ComputePipeline, DescriptorSet>
+                                               GraphicPipeline, ComputePipeline, DescriptorSet, Texture, Buffer>
     {
     public:
         static constexpr TiRHI::RhiApi Api = RhiApi::DirectX12;
@@ -52,6 +51,10 @@ namespace TiRHI::DirectX12
 
         void endDebugLabel();
 
+        void beginTimeStamp(std::string_view name);
+
+        void endTimeStamp();
+
         bool beginRenderPass(const BeginRenderPass& beginRenderPass, RenderTargets& renderTargets);
 
         void endRenderPass();
@@ -60,6 +63,9 @@ namespace TiRHI::DirectX12
 
         void setScissors(const Rect2D& rect2d);
 
+        // Explicit range
+        void transitionResource(Texture& texture, ResourceState state, const TextureSubresourceRange& range);
+        // whole texture at best
         void transitionResource(Texture& texture, ResourceState state);
 
         void transitionResource(Buffer& buffer, ResourceState state);
@@ -89,6 +95,8 @@ namespace TiRHI::DirectX12
 
         void upload2d(Texture& texture, std::span<const std::byte> data);
 
+        void generateMipmaps(Texture& texture, ResourceState stateAfterOp);
+
         void uploadBuffer(Buffer& buffer, uint64_t offset, std::span<const std::byte> data);
 
         ID3D12GraphicsCommandList1* getCommandListNative()
@@ -114,10 +122,14 @@ namespace TiRHI::DirectX12
             }
         } m_recordStateD3D12;
 
+        using TrackedResource = std::variant<Texture*, Sampler*, std::pair<Buffer*, uint32_t>, GraphicPipeline*,
+                                             ComputePipeline*, Private::StagingBuffer>;
+
         std::vector<MComPtr<ID3D12CommandAllocator>> m_allocators;
         MComPtr<ID3D12GraphicsCommandList4> m_commandList;
         uint64_t m_lastSubmissionValue = 0;
         std::vector<TrackedResource> m_trackedResource;
+        std::vector<D3D12_RESOURCE_BARRIER> m_barriers;
 
         void resetOnRecord();
 

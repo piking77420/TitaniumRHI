@@ -67,7 +67,8 @@ namespace TiRHI
     };
 
     template<typename T, typename TDevice, typename TRenderTarget, typename TRenderPassDescriptor,
-             typename TGraphicPipeline, typename TComputePipeline, typename TDescriptorSet>
+             typename TGraphicPipeline, typename TComputePipeline, typename TDescriptorSet, typename TTexture,
+             typename TBuffer>
     class BaseCommandList : public Object<T, TDevice>
     {
     public:
@@ -77,6 +78,8 @@ namespace TiRHI
         using _GraphicPipeline = TGraphicPipeline;
         using _ComputePipeline = TComputePipeline;
         using _DescriptorSet = TDescriptorSet;
+        using _Texture = TTexture;
+        using _Buffer = TBuffer;
 
         BaseCommandList() = delete;
         ~BaseCommandList() = default;
@@ -87,8 +90,9 @@ namespace TiRHI
         BaseCommandList(TDevice& device)
             : Object<T, TDevice>(device)
         {
-            static_assert(std::derived_from<T, BaseCommandList<T, TDevice, TRenderTarget, TRenderPassDescriptor,
-                                                               TGraphicPipeline, TComputePipeline, TDescriptorSet>>);
+            static_assert(
+                std::derived_from<T, BaseCommandList<T, TDevice, TRenderTarget, TRenderPassDescriptor, TGraphicPipeline,
+                                                     TComputePipeline, TDescriptorSet, _Texture, _Buffer>>);
         }
 
         void dispatch(uint32_t x, uint32_t y = 1, uint32_t z = 1)
@@ -134,11 +138,10 @@ namespace TiRHI
         {
             if (m_recordState.isRecording)
             {
-                RHI_LOG_ERROR(
-                    std::format(
-                        L"CommandList {}: Try to record commandList while the command list is already in record state",
-                        this->getNameW()),
-                    _Derived::Api);
+                RHI_LOG_ERROR(std::format(L"CommandList {}: Try to record commandList while the command list is "
+                                          L"already in record state",
+                                          this->getNameW()),
+                              _Derived::Api);
                 return false;
             }
 
@@ -335,15 +338,14 @@ namespace TiRHI
             return true;
         }
 
-        bool onRenderPassDescriptorValid(TRenderTarget& renderTargets) 
+        bool onRenderPassDescriptorValid(TRenderTarget& renderTargets)
         {
             if (!renderTargets.getRenderPassDescriptor())
             {
-                RHI_LOG_ERROR(
-                    std::format(
-                        L"CommandList {}: Cannot begin render pass: RenderTargets{} 's render passDescritptor is null.",
-                        this->getNameW(), renderTargets.getNameW()),
-                    _Derived::Api);
+                RHI_LOG_ERROR(std::format(L"CommandList {}: Cannot begin render pass: RenderTargets{} 's render "
+                                          L"passDescritptor is null.",
+                                          this->getNameW(), renderTargets.getNameW()),
+                              _Derived::Api);
                 return false;
             }
 

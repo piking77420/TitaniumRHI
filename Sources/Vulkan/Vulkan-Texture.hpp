@@ -28,7 +28,7 @@ namespace TiRHI::Vulkan
                 return texture.build(image, format);
             }
 
-            static vk::Image getImage(Texture& texture)
+            static vk::Image getImage(const Texture& texture)
             {
                 return texture.m_image;
             }

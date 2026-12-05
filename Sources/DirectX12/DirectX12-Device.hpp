@@ -3,15 +3,16 @@
 
 #include <span>
 
-#include <D3D12MemAlloc.h>
 #include <Titanium/RHI-SpecialMembers.hpp>
 #include <Titanium/RHI-Adapter.hpp>
 #include <Titanium/RHI-BaseDevice.hpp>
+#include <Titanium/Private/DeferredDeletionQueue.hpp>
 
+#include <D3D12MemAlloc.h>
 #include <DirectX12-Header.hpp>
 #include <DirectX12/Private/DescriptorAllocator.hpp>
 #include <DirectX12/Private/DescriptorManager.hpp>
-#include <Titanium/Private/DeferredDeletionQueue.hpp>
+#include <DirectX12/Private/MipMap.hpp>
 
 namespace TiRHI::DirectX12
 {
@@ -79,6 +80,11 @@ namespace TiRHI::DirectX12
                 return *device.m_allocator.Get();
             }
 
+            static DirectX12::Private::MipMapGeneratorResource& getMipMapGenerator(Device& device)
+            {
+                return device.m_mipGenerator;
+            }
+
             static TiRHI::Private::DeferredDeletionQueue& getDeferredDeletionQueue(Device& device)
             {
                 return device.m_deferredDeletionQueue;
@@ -94,6 +100,8 @@ namespace TiRHI::DirectX12
         void beginFrame();
 
         bool isSupportingCompute() const;
+
+        std::vector<TimeStamp> getTimeStamp() const;
 
         MComPtr<ID3D12Device> getNativeDevice() const
         {
@@ -153,6 +161,8 @@ namespace TiRHI::DirectX12
         DirectX12::Private::DescriptorAllocator m_descriptorAllocatorDsv;
 
         DirectX12::Private::DescriptorManager m_descritproManager;
+
+        DirectX12::Private::MipMapGeneratorResource m_mipGenerator;
 
         TiRHI::Private::DeferredDeletionQueue m_deferredDeletionQueue;
 

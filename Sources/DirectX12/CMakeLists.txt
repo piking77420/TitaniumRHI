@@ -10,6 +10,8 @@ target_sources(
         Private/DescriptorManager.cpp
         Private/DescriptorManager.hpp
         Private/IndirectSignature.hpp
+        Private/MipMap.cpp
+        Private/MipMap.hpp
         Private/RhiToDirectX12.cpp
         Private/RhiToDirectX12.hpp
         Private/StaginBuffer.cpp
@@ -64,5 +66,6 @@ if(WIN32)
             d3d12.lib 
             dxgi.lib 
             dxguid.lib
+            d3dcompiler ## for sofware mipmap
     )
 endif()

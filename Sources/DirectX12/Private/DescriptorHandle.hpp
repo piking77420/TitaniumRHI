@@ -17,7 +17,7 @@ namespace TiRHI::DirectX12::Private
 
         D3D12_GPU_DESCRIPTOR_HANDLE gpuHandle{};
 
-        [[nodiscard]] explicit operator bool() const noexcept
+        [[nodiscard]] inline explicit operator bool() const noexcept
         {
             return count > 0 && cpuHandle.ptr != 0 && gpuHandle.ptr != 0;
         }

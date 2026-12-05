@@ -33,7 +33,7 @@ namespace TiRHI::Vulkan
         // Mipmapping
         info.mipLodBias = getMipLodBias();
         info.minLod = getMinLod();
-        info.maxLod = getMaxLod();
+        info.maxLod = getMaxLod() == LodClampNone ? VK_LOD_CLAMP_NONE : getMaxLod();
 
         // Anisotropic filtering
         info.anisotropyEnable = getAnisotropyEnabled();

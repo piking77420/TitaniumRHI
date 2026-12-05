@@ -39,8 +39,6 @@ target_sources(
         RHI-SpecialMembers.hpp
         RHI-BaseRenderTargets.cpp
         RHI-BaseRenderTargets.hpp
-        RHI-Resource.cpp
-        RHI-Resource.hpp
         RHI-Surface.cpp
         RHI-Surface.hpp
         RHI-TimeStampScope.cpp
