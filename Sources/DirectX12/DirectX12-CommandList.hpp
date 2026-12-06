@@ -7,6 +7,7 @@
 #include <Titanium/RHI-SpecialMembers.hpp>
 #include <Titanium/RHI-BaseCommandList.hpp>
 #include <DirectX12/DirectX12-Header.hpp>
+#include <DirectX12/Private/TimeStampManager.hpp>
 #include <d3d12.h>
 #include <Private/StaginBuffer.hpp>
 
@@ -30,8 +31,9 @@ namespace TiRHI::DirectX12
     class Texture;
     class Buffer;
 
-    class CommandList : public BaseCommandList<CommandList, Device, RenderTargets, RenderPassDescriptor,
-                                               GraphicPipeline, ComputePipeline, DescriptorSet, Texture, Buffer>
+    class CommandList
+        : public BaseCommandList<CommandList, Device, RenderTargets, RenderPassDescriptor, GraphicPipeline,
+                                 ComputePipeline, DescriptorSet, Texture, Buffer, Private::TimeStampManager>
     {
     public:
         static constexpr TiRHI::RhiApi Api = RhiApi::DirectX12;

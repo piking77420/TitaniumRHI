@@ -68,7 +68,7 @@ namespace TiRHI
 
     template<typename T, typename TDevice, typename TRenderTarget, typename TRenderPassDescriptor,
              typename TGraphicPipeline, typename TComputePipeline, typename TDescriptorSet, typename TTexture,
-             typename TBuffer>
+             typename TBuffer, typename TTimeStampManager>
     class BaseCommandList : public Object<T, TDevice>
     {
     public:
@@ -80,6 +80,7 @@ namespace TiRHI
         using _DescriptorSet = TDescriptorSet;
         using _Texture = TTexture;
         using _Buffer = TBuffer;
+        using _TimeStampManager = TTimeStampManager;
 
         BaseCommandList() = delete;
         ~BaseCommandList() = default;
@@ -89,10 +90,11 @@ namespace TiRHI
         BaseCommandList& operator=(BaseCommandList&&) noexcept = default;
         BaseCommandList(TDevice& device)
             : Object<T, TDevice>(device)
+            , m_timeStampManager(static_cast<_Derived&>(*this))
         {
-            static_assert(
-                std::derived_from<T, BaseCommandList<T, TDevice, TRenderTarget, TRenderPassDescriptor, TGraphicPipeline,
-                                                     TComputePipeline, TDescriptorSet, _Texture, _Buffer>>);
+            static_assert(std::derived_from<
+                          T, BaseCommandList<T, TDevice, TRenderTarget, TRenderPassDescriptor, TGraphicPipeline,
+                                             TComputePipeline, TDescriptorSet, _Texture, _Buffer, TTimeStampManager>>);
         }
 
         void dispatch(uint32_t x, uint32_t y = 1, uint32_t z = 1)
@@ -109,6 +111,11 @@ namespace TiRHI
                 return;
 
             static_cast<_Derived*>(this)->dispatchImpl(x, y, z);
+        }
+
+        std::vector<TimeStamp> collectTimeStamp() const
+        {
+            return m_timeStampManager.collect();
         }
 
     protected:
@@ -133,6 +140,8 @@ namespace TiRHI
                 descriptorSet = nullptr;
             }
         } m_recordState;
+
+        _TimeStampManager m_timeStampManager;
 
         bool onBeginRecord()
         {

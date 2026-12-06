@@ -5,6 +5,8 @@ add_library(TitaniumRHIInterface INTERFACE)
 target_sources(
     TitaniumRHIInterface
     INTERFACE
+        Private/BaseTimeStampManager.cpp
+        Private/BaseTimeStampManager.hpp
         Private/DeferredDeletionQueue.cpp
         Private/DeferredDeletionQueue.hpp
         Private/FrameTracked.hpp

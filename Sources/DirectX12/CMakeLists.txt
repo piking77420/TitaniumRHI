@@ -16,6 +16,8 @@ target_sources(
         Private/RhiToDirectX12.hpp
         Private/StaginBuffer.cpp
         Private/StaginBuffer.hpp
+        Private/TimeStampManager.cpp
+        Private/TimeStampManager.hpp
         DirectX12-AcquireFrame.cpp
         DirectX12-AcquireFrame.hpp
         DirectX12-Buffer.cpp

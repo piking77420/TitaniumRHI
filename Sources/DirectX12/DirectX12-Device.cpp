@@ -396,11 +396,6 @@ namespace TiRHI::DirectX12
         return type == D3D12_COMMAND_LIST_TYPE_DIRECT || type == D3D12_COMMAND_LIST_TYPE_COMPUTE;
     }
 
-    std::vector<TimeStamp> Device::getTimeStamp() const
-    {
-        return {};
-    }
-
     void Device::submitPresent(std::span<const SubmitPresentDesc> submitPresentDesc)
     {
         const UINT64 fenceValue = ++m_synchronization.nextFrameFenceValue;

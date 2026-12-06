@@ -1,4 +1,5 @@
 #include <Private/TimeStampManager.hpp>
+#include <Titanium/RHITypes.hpp>
 
 namespace TiRHI::Vulkan::Private
 {
@@ -10,7 +11,7 @@ namespace TiRHI::Vulkan::Private
         for (size_t i = 0; i < frameInFlight; i++)
         {
             m_pools[i] = device.createQueryPoolUnique(vkQueryPoolCreateInfo);
-             
+
             if (!m_pools[i])
                 return false;
 
@@ -19,8 +20,7 @@ namespace TiRHI::Vulkan::Private
             const std::string name = std::string(baseName) + std::to_string(i);
             vk::DebugUtilsObjectNameInfoEXT nameInfo{};
             nameInfo.objectType = vk::ObjectType::eQueryPool;
-            nameInfo.objectHandle =
-                reinterpret_cast<uint64_t>(static_cast<VkQueryPool>(m_pools[i].get()));
+            nameInfo.objectHandle = reinterpret_cast<uint64_t>(static_cast<VkQueryPool>(m_pools[i].get()));
             nameInfo.pObjectName = name.data();
 
             device.setDebugUtilsObjectNameEXT(nameInfo);
@@ -77,7 +77,7 @@ namespace TiRHI::Vulkan::Private
             }
             device.resetQueryPool(pool.get(), 0, MaxTimeStampQueryCount);
         }
-      
+
         {
 
             auto& context = getRecordedContext(currentFrame);
@@ -131,7 +131,6 @@ namespace TiRHI::Vulkan::Private
 
         cmdBuffer.writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe, m_pools[currentFrame].get(), queryIndex);
     }
-
 
     std::vector<TimeStamp> TimeStampManager::collect(size_t currentFrame) const
     {

@@ -21,8 +21,7 @@ namespace TiRHI::Vulkan::Private
     class TimeStampManager
     {
     public:
-
-        bool build(vk::Device device, size_t frameInFlight, std::string_view baseName); 
+        bool build(vk::Device device, size_t frameInFlight, std::string_view baseName);
 
         void beginFrame(vk::Device device, size_t currentFrame, float timeStampPeriod);
 
@@ -33,8 +32,6 @@ namespace TiRHI::Vulkan::Private
         std::vector<TimeStamp> collect(size_t currentFrame) const;
 
     private:
-        static constexpr uint32_t MaxTimeStampQueryCount = 1024;
-       
         std::array<vk::UniqueQueryPool, MaxFramesInFlight> m_pools;
 
         std::array<TimeStampContext, MaxFramesInFlight> m_timeStampContexts;
@@ -42,7 +39,6 @@ namespace TiRHI::Vulkan::Private
         std::array<std::vector<TimeStamp>, MaxFramesInFlight> m_collectedTimeStamps;
 
         TimeStampContext& getRecordedContext(size_t currentFrame);
-
     };
 } // namespace TiRHI::Vulkan::Private
 
