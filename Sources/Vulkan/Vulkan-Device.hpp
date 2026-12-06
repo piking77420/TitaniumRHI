@@ -18,8 +18,6 @@ namespace TiRHI::Vulkan
     class CommandList;
     class AcquiredFrame;
 
-    
-
     struct Allocator
     {
         VmaAllocator vmaAllocator = VK_NULL_HANDLE;
@@ -71,11 +69,6 @@ namespace TiRHI::Vulkan
             static vk::CommandPool getDefaultCommandPool(Device& device)
             {
                 return device.m_commandPool.get();
-            }
-
-            static Vulkan::Private::TimeStampManager& getTimeStampManager(Device& device)
-            {
-                return device.m_timeStampManager;
             }
         };
 
@@ -139,8 +132,6 @@ namespace TiRHI::Vulkan
             return m_dispatch;
         }
 
-        std::vector<TimeStamp> getTimeStamp() const;
-
     private:
         friend Private;
 
@@ -158,7 +149,7 @@ namespace TiRHI::Vulkan
 
         uint32_t m_presentQueueIndex = 0;
 
-        vk::UniqueCommandPool m_commandPool;    
+        vk::UniqueCommandPool m_commandPool;
 
         struct TimeLine
         {
@@ -172,8 +163,6 @@ namespace TiRHI::Vulkan
         TiRHI::Vulkan::Private::DescriporManager m_descriporManager;
 
         Allocator m_vmaAllocator;
-
-        Vulkan::Private::TimeStampManager m_timeStampManager;
 
         TiRHI::Private::DeferredDeletionQueue m_deferredDeletionQueue;
 
@@ -191,8 +180,6 @@ namespace TiRHI::Vulkan
         bool initVmaAllocator(Vulkan::Instance& instance);
 
         bool initCommandPool();
-
-        bool initQueryPool();
     };
 
 } // namespace TiRHI::Vulkan

@@ -109,8 +109,6 @@ namespace TiRHI::DirectX12
 
     bool CommandList::endRecord()
     {
-       
-
         m_timeStampManager.resolve();
 
         const HRESULT hr = m_commandList->Close();

@@ -14,6 +14,7 @@
 #include <Vulkan/Private/StaginBuffer.hpp>
 #include <Vulkan/Vulkan-CommandList.hpp>
 
+#include <Vulkan/Private/TimeStampManager.hpp>
 #include <Vulkan/Private/MipMap.hpp>
 
 namespace TiRHI::Vulkan
@@ -72,13 +73,15 @@ namespace TiRHI::Vulkan
             return false;
         }
 
-        return true;
+        return m_timeStampManager.build();
     }
 
     bool CommandList::beginRecord()
     {
         if (!onBeginRecord())
             return false;
+
+        m_timeStampManager.beginFrame();
 
         vk::CommandBufferBeginInfo beginInfo{};
         beginInfo.flags = {};
@@ -93,6 +96,8 @@ namespace TiRHI::Vulkan
     {
         getcurrentFrameCmb().end();
         onEndRecord();
+
+        m_timeStampManager.resolve();
         return true;
     }
 
@@ -122,14 +127,12 @@ namespace TiRHI::Vulkan
 
     void CommandList::beginTimeStamp(std::string_view name)
     {
-        Device::Private::getTimeStampManager(getDevice())
-            .onNewTimeStamp(getcurrentFrameCmb(), name, getRHI().getCurrentFrame());
+        m_timeStampManager.onNewTimeStamp(name);
     }
 
     void CommandList::endTimeStamp()
     {
-        Device::Private::getTimeStampManager(getDevice())
-            .onEndTimeStamp(getcurrentFrameCmb(), getRHI().getCurrentFrame());
+        m_timeStampManager.onEndTimeStamp();
     }
 
     bool CommandList::beginRenderPass(const BeginRenderPass& beginRenderPass, RenderTargets& renderTargets)

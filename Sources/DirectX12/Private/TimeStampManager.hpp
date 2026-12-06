@@ -41,6 +41,7 @@ namespace TiRHI::DirectX12::Private
         };
         std::array<FrameContext, MaxFramesInFlight> m_frameContext;
         UINT64 m_timestampFrequency = 0;
+        std::vector<uint64_t> m_queryResults;
     };
 } // namespace TiRHI::DirectX12::Private
 

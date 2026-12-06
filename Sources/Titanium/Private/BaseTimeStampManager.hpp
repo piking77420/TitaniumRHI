@@ -165,6 +165,7 @@ namespace TiRHI::Private
 
         std::array<TimeStampContext, MaxFramesInFlight> m_recorded;
         std::array<std::vector<TimeStamp>, MaxFramesInFlight> m_collectedTimeStamps;
+
     private:
         _CommandList& m_cmdList;
     };

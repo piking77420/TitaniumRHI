@@ -3,42 +3,42 @@
 
 #include <array>
 #include <vector>
+#include <Titanium/Private/BaseTimeStampManager.hpp>
 #include <Vulkan/Vulkan-Header.hpp>
+
+namespace TiRHI::Vulkan
+{
+    class CommandList;
+    class Device;
+}
 
 namespace TiRHI::Vulkan::Private
 {
-    struct TimeStampContext
-    {
-        // result of query pool must be continous
-        std::vector<uint64_t> timeStampResults;
-
-        std::vector<size_t> openScopes;
-
-        std::vector<TimeStamp> timeStamp;
-    };
-
-    // should be in the future queue class
-    class TimeStampManager
+    class TimeStampManager : public TiRHI::Private::BaseTimeStampManager<TimeStampManager, CommandList, Device>
     {
     public:
-        bool build(vk::Device device, size_t frameInFlight, std::string_view baseName);
+        static constexpr TiRHI::RhiApi Api = RhiApi::Vulkan;
 
-        void beginFrame(vk::Device device, size_t currentFrame, float timeStampPeriod);
+        TimeStampManager() = delete;
+        ~TimeStampManager() = default;
+        TimeStampManager(CommandList& cmdList);
 
-        void onNewTimeStamp(vk::CommandBuffer cmdBuffer, std::string_view name, size_t currentFrame);
+        bool buildImpl();
 
-        void onEndTimeStamp(vk::CommandBuffer cmdBuffer, size_t currentFrame);
+        void beginFrameImpl();
 
-        std::vector<TimeStamp> collect(size_t currentFrame) const;
+        void onNewTimeStampImpl(std::string_view name);
+
+        void onEndTimeStampImpl();
+
+        void resolveImpl();
 
     private:
         std::array<vk::UniqueQueryPool, MaxFramesInFlight> m_pools;
 
-        std::array<TimeStampContext, MaxFramesInFlight> m_timeStampContexts;
+        float m_timeStampPeriod = 0.0f;
 
-        std::array<std::vector<TimeStamp>, MaxFramesInFlight> m_collectedTimeStamps;
-
-        TimeStampContext& getRecordedContext(size_t currentFrame);
+        std::vector<uint64_t> m_queryResults;
     };
 } // namespace TiRHI::Vulkan::Private
 

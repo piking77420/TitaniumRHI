@@ -92,8 +92,8 @@ namespace TiRHI::DirectX12::Private
         if (recorded.queryCount != 0 && recorded.resolvedQueryCount == recorded.queryCount)
         {
             auto& context = m_frameContext[currentFrame];
-
-            std::vector<uint64_t> queryResults(recorded.queryCount);
+            m_queryResults.clear();
+            m_queryResults.resize(recorded.queryCount);
             const D3D12_RANGE readRange{0, sizeof(uint64_t) * recorded.queryCount};
             void* mappedData = nullptr;
             const HRESULT result = context.readBackBuffer->Map(0, &readRange, &mappedData);
@@ -103,7 +103,7 @@ namespace TiRHI::DirectX12::Private
             }
             else
             {
-                std::memcpy(queryResults.data(), mappedData, readRange.End);
+                std::memcpy(m_queryResults.data(), mappedData, readRange.End);
                 const D3D12_RANGE noWriteRange{0, 0};
                 context.readBackBuffer->Unmap(0, &noWriteRange);
 
@@ -114,8 +114,8 @@ namespace TiRHI::DirectX12::Private
                         continue;
 
                     TimeStamp stamp = recorded.timeStamps[i];
-                    stamp.start = queryResults[i * 2];
-                    stamp.end = queryResults[i * 2 + 1];
+                    stamp.start = m_queryResults[i * 2];
+                    stamp.end = m_queryResults[i * 2 + 1];
                     if (stamp.end < stamp.start)
                     {
                         RHI_LOG_ERROR(L"Timestamp end precedes its start", RhiApi::DirectX12);
