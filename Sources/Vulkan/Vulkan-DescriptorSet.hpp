@@ -52,7 +52,7 @@ namespace TiRHI::Vulkan
             }
         };
 
-        bool build();
+        bool buildImpl();
 
         uint64_t getLastFrameUsed(uint32_t frameIndex) const noexcept;
 

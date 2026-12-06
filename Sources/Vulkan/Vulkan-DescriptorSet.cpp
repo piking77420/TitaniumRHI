@@ -24,7 +24,7 @@ namespace TiRHI::Vulkan
         return *this;
     }
 
-    bool DescriptorSet::build()
+    bool DescriptorSet::buildImpl()
     {
         TiRHI::Vulkan::Private::DescriporManager& descriporManager = Device::Private::getDescriptorManager(getDevice());
 

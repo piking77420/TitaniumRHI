@@ -114,6 +114,12 @@ namespace TiRHI
             {
                 cachedHash = 0;
 
+                // Canonicalize binding order.
+                // may use better algo
+                std::ranges::sort(
+                    bindings, {}, [](const Binding& binding)
+                    { return std::visit([](const auto& value) { return value.bindingIndex; }, binding); });
+
                 for (const Binding& binding : bindings)
                 {
                     const uint32_t bindingHash = std::visit([](const auto& value) { return value.hash(); }, binding);
@@ -268,6 +274,12 @@ namespace TiRHI
         const BindingsLayout& getBindingsLayout() const
         {
             return m_bindingsLayout;
+        }
+
+        bool build()
+        {
+            m_bindingsLayout.computeHash();
+            return static_cast<T&>(*this).buildImpl();
         }
 
     private:
