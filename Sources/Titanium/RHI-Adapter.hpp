@@ -19,6 +19,7 @@ namespace TiRHI
             {
                 uint32_t minUniformBufferOffset;
                 float timeStampPeriod = 0.f;
+                float maxAnisotropy = 0.0f;
                 auto operator<=>(const Limits&) const = default;
             } limits;
 

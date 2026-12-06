@@ -619,28 +619,35 @@ namespace TiRHI::Vulkan
     {
         assert((texture.getFlags() & TextureFlags::GenerateMipmaps) != TextureFlags::None);
 
-        if (texture.getLevel() <= 1) // no mip map
+        if (texture.getLevel() > 1) // no mip map
         {
-            return;
+            // First texture shoudle be in CopySource in order to support blit op
+            TextureSubresourceRange textureSubresourceRange{};
+            textureSubresourceRange.setMipLevelCount(1);
+            transitionResource(texture, ResourceState::CopySource, textureSubresourceRange);
+
+            textureSubresourceRange.setBaseMipLevel(1).setMipLevelCount(texture.getLevel() - 1);
+            transitionResource(texture, ResourceState::CopyDestination, textureSubresourceRange);
+
+            const vk::ImageLayout desciredImageLayoutAfterOp = Vulkan::Private::toVulkanImageLayout(stateAfterOp);
+
+            if (!Vulkan::Private::generateMipMap(texture, getDevice().getNativePhysicalDevice(), getcurrentFrameCmb(),
+                                                 stateAfterOp))
+            {
+                RHI_LOG_ERROR(L"Failed to generateMipMap", Api);
+            }
+
+            texture.setState(stateAfterOp);
+        }
+        else
+        {
+            RHI_LOG_WARNING(
+                std::format(
+                    L"Texture {}, try to generator mip map on texture that only have one level, operation was ignored",
+                    texture.getNameW()),
+                Api);
         }
 
-        // First texture shoudle be in CopySource in order to support blit op
-        TextureSubresourceRange textureSubresourceRange{};
-        textureSubresourceRange.setMipLevelCount(1);
-        transitionResource(texture, ResourceState::CopySource, textureSubresourceRange);
-
-        textureSubresourceRange.setBaseMipLevel(1).setMipLevelCount(texture.getLevel() - 1);
-        transitionResource(texture, ResourceState::CopyDestination, textureSubresourceRange);
-
-        const vk::ImageLayout desciredImageLayoutAfterOp = Vulkan::Private::toVulkanImageLayout(stateAfterOp);
-
-        if (!Vulkan::Private::generateMipMap(texture, getDevice().getNativePhysicalDevice(), getcurrentFrameCmb(),
-                                             stateAfterOp))
-        {
-            RHI_LOG_ERROR(L"Failed to generateMipMap", Api);
-        }
-
-        texture.setState(stateAfterOp);
         trackResource(texture);
     }
 

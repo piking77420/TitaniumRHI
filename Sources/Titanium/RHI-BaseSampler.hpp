@@ -197,7 +197,7 @@ namespace TiRHI
 
         bool m_depthCompare = false;
 
-        CompareOp m_depthCompareOp = CompareOp::LessOrEqual;
+        CompareOp m_depthCompareOp = CompareOp::Never;
     };
 
 } // namespace TiRHI

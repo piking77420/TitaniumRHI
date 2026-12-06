@@ -292,6 +292,7 @@ namespace TiRHI::Vulkan
         vk::PhysicalDeviceFeatures2 enabledFeature2{};
 
         vk::PhysicalDeviceFeatures enabledFeatures{};
+        enabledFeatures.samplerAnisotropy = adapter.getProperties().limits.maxAnisotropy > 0.0f;
 
         // mandatory featurs
         std::vector<const char*> deviceExtensions = getDeviceVkExtensionName(featuresToEnable, enabledFeatures);

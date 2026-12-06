@@ -54,6 +54,7 @@ namespace TiRHI::Vulkan
     {
         Adapter::Properties::Limits limits;
         limits.minUniformBufferOffset = properties.limits.minUniformBufferOffsetAlignment;
+        limits.maxAnisotropy = properties.limits.maxSamplerAnisotropy;
         limits.timeStampPeriod = properties.limits.timestampPeriod;
         return limits;
     }

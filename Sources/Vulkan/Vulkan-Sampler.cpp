@@ -1,6 +1,7 @@
 #include <Vulkan/Vulkan-Sampler.hpp>
 #include <Vulkan/Vulkan-Device.hpp>
 #include <Private/RHIToVulkan.hpp>
+#include <Vulkan/Vulkan-RHI.hpp>
 
 namespace TiRHI::Vulkan
 {
@@ -37,7 +38,8 @@ namespace TiRHI::Vulkan
 
         // Anisotropic filtering
         info.anisotropyEnable = getAnisotropyEnabled();
-        info.maxAnisotropy = getMaxAnisotropy();
+        info.maxAnisotropy = std::clamp(info.anisotropyEnable ? 1.0f : 0.0f, getMaxAnisotropy(),
+                                        getDevice().getSourceAdapter(getRHI()).getProperties().limits.maxAnisotropy);
 
         // Depth comparison
         info.compareEnable = getDepthCompareEnabled();

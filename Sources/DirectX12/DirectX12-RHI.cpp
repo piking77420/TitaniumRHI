@@ -43,6 +43,7 @@ namespace TiRHI::DirectX12
     {
         Adapter::Properties rhiProperty{};
         rhiProperty.limits.minUniformBufferOffset = D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT;
+        rhiProperty.limits.maxAnisotropy = D3D12_MAX_MAXANISOTROPY;
 
         rhiProperty.memoryLimits.vramMemoryBytes = static_cast<uint64_t>(desc.DedicatedVideoMemory);
 

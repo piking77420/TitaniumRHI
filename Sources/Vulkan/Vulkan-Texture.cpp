@@ -86,7 +86,7 @@ namespace TiRHI::Vulkan
         vk::ImageSubresourceRange imageSubresourceRange{};
         imageSubresourceRange.setAspectMask(aspectFlag)
             .setBaseMipLevel(0)
-            .setLevelCount(1)
+            .setLevelCount(getLevel())
             .setBaseArrayLayer(0)
             .setLayerCount(1);
 
