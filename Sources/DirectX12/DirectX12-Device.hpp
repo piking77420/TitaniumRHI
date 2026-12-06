@@ -13,6 +13,7 @@
 #include <DirectX12/Private/DescriptorAllocator.hpp>
 #include <DirectX12/Private/DescriptorManager.hpp>
 #include <DirectX12/Private/MipMap.hpp>
+#include <DirectX12/Private/TimeStampManager.hpp>
 
 namespace TiRHI::DirectX12
 {
@@ -100,8 +101,6 @@ namespace TiRHI::DirectX12
         void beginFrame();
 
         bool isSupportingCompute() const;
-
-        std::vector<TimeStamp> getTimeStamp() const;
 
         MComPtr<ID3D12Device> getNativeDevice() const
         {

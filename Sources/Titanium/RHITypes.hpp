@@ -922,6 +922,7 @@ namespace TiRHI
     }
 
     constexpr size_t MaxFramesInFlight = 3;
+    static constexpr uint32_t MaxTimeStampQueryCount = 1024;
 } // namespace TiRHI
 
 #endif // TITANIUM_RHI_TYPES_H

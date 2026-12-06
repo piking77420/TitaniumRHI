@@ -81,7 +81,7 @@ namespace TiRHI::DirectX12
 
         m_commandList->Close();
 
-        return true;
+        return m_timeStampManager.build();
     }
 
     bool CommandList::beginRecord()
@@ -101,6 +101,7 @@ namespace TiRHI::DirectX12
         if (FAILED(hrCommandList))
             return false;
 
+        m_timeStampManager.beginFrame();
         resetOnRecord();
         bindDescriptorHeaps();
         return true;
@@ -108,6 +109,8 @@ namespace TiRHI::DirectX12
 
     bool CommandList::endRecord()
     {
+        m_timeStampManager.resolve();
+
         const HRESULT hr = m_commandList->Close();
 
         if (FAILED(hr))
@@ -154,10 +157,12 @@ namespace TiRHI::DirectX12
 
     void CommandList::beginTimeStamp(std::string_view name)
     {
+        m_timeStampManager.onNewTimeStamp(name);
     }
 
     void CommandList::endTimeStamp()
     {
+        m_timeStampManager.onEndTimeStamp();
     }
 
     bool CommandList::beginRenderPass(const BeginRenderPass& beginRenderPass, RenderTargets& renderTargets)
@@ -644,7 +649,6 @@ namespace TiRHI::DirectX12
         view.BufferLocation = buffer.getNativeBufferFrame()->GetGPUVirtualAddress() + offset;
         view.SizeInBytes = buffer.getSize();
         view.StrideInBytes = stridesPerBinding[bindingIndex];
-
         m_commandList->IASetVertexBuffers(bindingIndex, 1, &view);
         trackResource(buffer);
     }

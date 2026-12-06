@@ -88,8 +88,7 @@ namespace TiRHI::Vulkan
                initVolkTable() && 
                createSynchronisationPrimitives() && 
                initVmaAllocator(getRHI().getInstance()) && 
-               initCommandPool() && 
-               initQueryPool();
+               initCommandPool();
         // clang-format on
     }
 
@@ -101,17 +100,6 @@ namespace TiRHI::Vulkan
     void Device::beginFrame()
     {
         waitUntilAccomplish();
-
-        if (getRHI().getUseTimeStamp())
-        {
-            const size_t frameIndex = getRHI().getCurrentFrame();
-            const uint64_t submissionValue = m_timeLine.nextSubmissionValueFrames[frameIndex];
-            if (submissionValue != 0)
-            {
-                m_timeStampManager.beginFrame(getNativeDevice(), frameIndex,
-                                              getSourceAdapter(getRHI()).getProperties().limits.timeStampPeriod);
-            }
-        }
     }
 
     void Device::waitUntilAccomplish()
@@ -129,7 +117,7 @@ namespace TiRHI::Vulkan
             vk::SemaphoreWaitInfo wait{};
             wait.setPSemaphores(&semaphore).setSemaphoreCount(1).setValues(submissionValue);
 
-            static constexpr uint64_t frameTickOptimal = 16.6666f * 1e6f;  
+            static constexpr uint64_t frameTickOptimal = 16.6666f * 1e6f;
             m_device->waitSemaphores(wait, frameTickOptimal);
         }
     }
@@ -350,17 +338,6 @@ namespace TiRHI::Vulkan
         return m_timeLine.timeLineSemaphore.get() != VK_NULL_HANDLE;
     }
 
-    std::vector<TimeStamp> Device::getTimeStamp() const
-    {
-        if (!getRHI().getUseTimeStamp())
-        {
-            return {};
-        }
-
-        return m_timeStampManager.collect(getRHI().getCurrentFrame());
-    }
-
-
     bool Device::initVolkTable()
     {
         if (!m_device)
@@ -413,22 +390,11 @@ namespace TiRHI::Vulkan
         return m_commandPool.get();
     }
 
-    bool Device::initQueryPool()
-    {
-        if (!getRHI().getUseTimeStamp())
-        {
-            return true;
-        }
-
-        return m_timeStampManager.build(getNativeDevice(), getRHI().getFrameInFlight(), "TimeStampPool");
-    }
-
     uint64_t Device::Private::getNextSubmissionValue(const Device& device)
     {
         const size_t currentFrame = device.getRHI().getCurrentFrame();
 
         return device.m_timeLine.nextSubmissionValueFrames[currentFrame];
     }
-
 
 } // namespace TiRHI::Vulkan

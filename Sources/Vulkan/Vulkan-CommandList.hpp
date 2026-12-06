@@ -6,6 +6,7 @@
 #include <map>
 
 #include <Vulkan/Vulkan-Header.hpp>
+#include <Vulkan/Private/TimeStampManager.hpp>
 #include <Titanium/RHI-BaseCommandList.hpp>
 #include <Vulkan/Vulkan-RenderTargets.hpp>
 #include <Vulkan/Vulkan-Texture.hpp>
@@ -23,9 +24,9 @@ namespace TiRHI::Vulkan
     class Texture;
     class Buffer;
 
-    class CommandList
-        : public BaseCommandList<CommandList, Device, Vulkan::RenderTargets, Vulkan::RenderPassDescriptor,
-                                 Vulkan::GraphicPipeline, Vulkan::ComputePipeline, DescriptorSet, Texture, Buffer>
+    class CommandList : public BaseCommandList<CommandList, Device, Vulkan::RenderTargets, Vulkan::RenderPassDescriptor,
+                                               Vulkan::GraphicPipeline, Vulkan::ComputePipeline, DescriptorSet, Texture,
+                                               Buffer, TiRHI::Vulkan::Private::TimeStampManager>
     {
     public:
         static constexpr TiRHI::RhiApi Api = RhiApi::Vulkan;
@@ -121,8 +122,6 @@ namespace TiRHI::Vulkan
         } m_vulkanStorage;
 
         std::array<uint64_t, MaxFramesInFlight> m_lastSubmitedFrames;
-
-        std::array<std::vector<TimeStamp>, MaxFramesInFlight> m_timeStamps;
 
         void trackResource(Texture& texture);
 
