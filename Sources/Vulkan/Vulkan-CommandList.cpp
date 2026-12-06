@@ -166,8 +166,7 @@ namespace TiRHI::Vulkan
         // Color attachments
         for (size_t i = 0; i < beginRenderPass.clearColors.size(); ++i)
         {
-            m_vulkanStorage.clearValues.emplace_back().setColor(
-                vk::ClearColorValue{beginRenderPass.clearColors[i].color});
+            m_vulkanStorage.clearValues.emplace_back().setColor(vk::ClearColorValue{beginRenderPass.clearColors[i]});
         }
 
         // Depth/stencil attachment is the last attachment.
@@ -219,7 +218,7 @@ namespace TiRHI::Vulkan
             info.imageLayout = vk::ImageLayout::eColorAttachmentOptimal;
             info.loadOp = Vulkan::Private::toVulkanAttachementLoadOp(beginRendering.colorTargets[i].loadOp);
             info.storeOp = Vulkan::Private::toVulkanAttachementStoreOp(beginRendering.colorTargets[i].storeOp);
-            info.clearValue.color = vk::ClearColorValue(beginRendering.colorTargets[i].clearColor.color);
+            info.clearValue.color = vk::ClearColorValue(beginRendering.colorTargets[i].clearColor);
         }
 
         if (hasDepth)

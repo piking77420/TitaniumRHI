@@ -15,18 +15,13 @@ namespace TiRHI
         uint32_t stencil;
     };
 
-    struct ClearValueColor
-    {
-        std::array<float, 4> color;
-    };
-
     struct BeginRenderPass
     {
-        std::span<const ClearValueColor> clearColors;
+        std::span<const std::array<float, 4>> clearColors;
         std::optional<ClearValueDepthStencil> clearDepthStencil;
         Rect2D renderArea;
 
-        BeginRenderPass& setClearColors(std::span<const ClearValueColor> values) noexcept
+        BeginRenderPass& setClearColors(std::span<const std::array<float, 4>> values) noexcept
         {
             clearColors = values;
             return *this;
@@ -49,16 +44,16 @@ namespace TiRHI
     {
         struct ColorTarget
         {
-            LoadOp loadOp;
-            StoreOp storeOp;
-            ClearValueColor clearColor;
+            LoadOp loadOp{};
+            StoreOp storeOp{};
+            std::array<float, 4> clearColor{};
         };
 
         struct DepthTarget
         {
-            LoadOp loadOp;
-            StoreOp storeOp;
-            ClearValueDepthStencil clearDepthStencil;
+            LoadOp loadOp{};
+            StoreOp storeOp{};
+            ClearValueDepthStencil clearDepthStencil{};
         };
 
         std::span<const ColorTarget> colorTargets;

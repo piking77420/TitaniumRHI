@@ -210,8 +210,8 @@ namespace TiRHI::DirectX12
                 continue;
 
             fillRenderTargetDesc(desc[i], *renderTargetAttachement[i], colorAtt[i]);
-            std::copy_n(beginRenderPass.clearColors[i].color.begin(), beginRenderPass.clearColors[i].color.size(),
-                        desc[i].BeginningAccess.Clear.ClearValue.Color);
+            std::copy(beginRenderPass.clearColors[i].begin(), beginRenderPass.clearColors[i].end(),
+                      desc[i].BeginningAccess.Clear.ClearValue.Color);
         }
 
         D3D12_RENDER_PASS_DEPTH_STENCIL_DESC depthDesc{};
@@ -272,19 +272,7 @@ namespace TiRHI::DirectX12
         m_commandList->BeginRenderPass(static_cast<UINT>(colorCount), colorCount > 0 ? desc.data() : nullptr,
                                        depthDescPtr, D3D12_RENDER_PASS_FLAG_NONE);
 
-        // set submitted value
-        for (auto& texture : renderTargets.getColorAttachements())
-        {
-            if (texture)
-                trackResource(*texture);
-        }
-
-        if (const std::optional<Texture*>& texture = renderTargets.getDepthAttachement())
-        {
-            if (texture)
-                trackResource(**texture);
-        }
-
+        trackResource(renderTargets);
         return true;
     }
 
@@ -295,6 +283,77 @@ namespace TiRHI::DirectX12
         m_commandList->EndRenderPass();
 
         onEndRenderPass();
+    }
+
+    bool CommandList::beginRendering(const BeginRendering& beginRendering, RenderTargets& renderTarget)
+    {
+        if (!onBeginRendering(beginRendering, renderTarget))
+            return false;
+
+        std::array<D3D12_CPU_DESCRIPTOR_HANDLE, D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT> renderTargetrtvHandle;
+
+        for (size_t i = 0; i < beginRendering.colorTargets.size(); i++)
+        {
+            Texture* texture = renderTarget.getColorAttachements()[i];
+            if (!texture)
+                return false;
+            std::optional optHandle = Texture::Private::getRenderTargetViewHandle(*texture);
+            if (!optHandle)
+                return false;
+
+            renderTargetrtvHandle[i] = optHandle->cpuHandle; // TODO offset per mip and layer
+        }
+        bool dsvOk = false;
+        bool isClearDepth = false;
+        std::optional depthAttachementOpt = renderTarget.getDepthAttachement();
+        D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle{};
+        if (depthAttachementOpt)
+        {
+            Texture* texture = *depthAttachementOpt;
+            isClearDepth = beginRendering.depthTarget->loadOp == LoadOp::Clear;
+            if (texture)
+            {
+                if (std::optional optHandle = Texture::Private::getRenderTargetViewHandle(*texture))
+                {
+                    dsvHandle = optHandle->cpuHandle;
+                    dsvOk = true;
+                }
+            }
+        }
+
+        m_commandList->OMSetRenderTargets(static_cast<UINT>(beginRendering.colorTargets.size()),
+                                          renderTargetrtvHandle.data(), FALSE, dsvOk ? &dsvHandle : nullptr);
+        D3D12_RECT rect = Private::toDirectX12(beginRendering.renderArea);
+        const bool clearWholeAttachment = rect.left == 0 && rect.top == 0 &&
+                                          rect.right == static_cast<LONG>(renderTarget.getWidth()) &&
+                                          rect.bottom == static_cast<LONG>(renderTarget.getHeight());
+        const UINT clearRectCount = clearWholeAttachment ? 0 : 1;
+        const D3D12_RECT* clearRects = clearWholeAttachment ? nullptr : &rect;
+        for (size_t i = 0; i < beginRendering.colorTargets.size(); i++)
+        {
+            if (beginRendering.colorTargets[i].loadOp == LoadOp::Clear)
+            {
+                m_commandList->ClearRenderTargetView(renderTargetrtvHandle[i],
+                                                     beginRendering.colorTargets[i].clearColor.data(), clearRectCount,
+                                                     clearRects);
+            }
+        }
+
+        if (dsvOk && isClearDepth)
+        {
+            m_commandList->ClearDepthStencilView(
+                dsvHandle, D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL,
+                beginRendering.depthTarget->clearDepthStencil.depth,
+                static_cast<UINT8>(beginRendering.depthTarget->clearDepthStencil.stencil), clearRectCount, clearRects);
+        }
+
+        trackResource(renderTarget);
+        return true;
+    }
+
+    void CommandList::endRendering()
+    {
+        onEndRendering();
     }
 
     void CommandList::setViewPort(const Viewport& viewPort)
@@ -952,6 +1011,21 @@ namespace TiRHI::DirectX12
     void CommandList::trackResource(ComputePipeline& computePipeline)
     {
         m_trackedResource.emplace_back(&computePipeline);
+    }
+
+    void CommandList::trackResource(RenderTargets& renderTarget)
+    {
+        for (auto& texture : renderTarget.getColorAttachements())
+        {
+            if (texture)
+                trackResource(*texture);
+        }
+
+        if (const std::optional<Texture*>& texture = renderTarget.getDepthAttachement())
+        {
+            if (texture)
+                trackResource(**texture);
+        }
     }
 
     void CommandList::trackResource(Private::StagingBuffer&& stagingBuffer)

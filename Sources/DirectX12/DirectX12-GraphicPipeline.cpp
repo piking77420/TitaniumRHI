@@ -3,6 +3,8 @@
 #include <DirectX12/DirectX12-Device.hpp>
 #include <DirectX12/DirectX12-RenderPassDescriptor.hpp>
 #include <DirectX12/Private/RhiToDirectX12.hpp>
+#include <DirectX12/DirectX12-RenderTargets.hpp>
+#include <DirectX12/DirectX12-Texture.hpp>
 
 namespace TiRHI::DirectX12
 {
@@ -99,31 +101,64 @@ namespace TiRHI::DirectX12
         blend.RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
 
         desc.SampleMask = UINT_MAX;
-        const RenderPassDescriptor* renderPassDescriptor = getRenderPassDescriptor();
+        const auto& feat = getDevice().getFeaturesEnable();
+        const bool isDynamic = std::ranges::find(feat, AdapterFeatures::DynamicRendering) != feat.end();
 
-        desc.DSVFormat = DXGI_FORMAT_UNKNOWN;
-        desc.DepthStencilState.DepthEnable = FALSE;
-        desc.DepthStencilState.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
-        desc.DepthStencilState.DepthFunc = D3D12_COMPARISON_FUNC_ALWAYS;
+        desc.DepthStencilState.DepthEnable = getDepthTest() ? TRUE : FALSE; // :)
         desc.DepthStencilState.StencilEnable = FALSE;
+        desc.DepthStencilState.DepthFunc = D3D12_COMPARISON_FUNC_ALWAYS;
+        desc.DepthStencilState.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
+        desc.DSVFormat = DXGI_FORMAT_UNKNOWN;
+        desc.DepthStencilState.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ALL;
+        desc.DepthStencilState.DepthFunc = DirectX12::Private::toDirectX12(getDepthCompareOp());
 
-        if (const auto depthAttachment = renderPassDescriptor->getDepthAttachement())
+        if (isDynamic)
         {
-            desc.DSVFormat = DirectX12::Private::toDirectX12(depthAttachment->format);
+            desc.DSVFormat = DXGI_FORMAT_UNKNOWN;
+            const _RenderTarget* renderTarget = getRenderTarget();
+            if (renderTarget)
+            {
+                if (const std::optional<const Texture*> depthAttachment = renderTarget->getDepthAttachement())
+                {
+                    if ((*depthAttachment))
+                        desc.DSVFormat = DirectX12::Private::toDirectX12((*depthAttachment)->getFormat());
+                    else
+                        return false;
+                }
 
-            desc.DepthStencilState.DepthEnable = TRUE;
-            desc.DepthStencilState.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ALL;
-            desc.DepthStencilState.DepthFunc = DirectX12::Private::toDirectX12(getDepthCompareOp());
+                assert(renderTarget->getColorAttachements().size() < 8);
+                desc.NumRenderTargets = static_cast<UINT>(renderTarget->getColorAttachements().size());
+                for (size_t i = 0; i < renderTarget->getColorAttachements().size(); i++)
+                {
+                    const Texture* texture = renderTarget->getColorAttachements()[i];
+                    if (!texture)
+                        return false;
+
+                    desc.RTVFormats[i] = DirectX12::Private::toDirectX12(texture->getFormat());
+                    // TODO
+                    desc.SampleDesc.Count = 1;
+                    desc.SampleDesc.Quality = 0;
+                }
+            }
         }
-        assert(renderPassDescriptor->getColorAttachements().size() < 8);
-        desc.NumRenderTargets = static_cast<UINT>(renderPassDescriptor->getColorAttachements().size());
-        for (size_t i = 0; i < renderPassDescriptor->getColorAttachements().size(); i++)
+        else
         {
-            desc.RTVFormats[i] =
-                DirectX12::Private::toDirectX12(renderPassDescriptor->getColorAttachements()[i].format);
-            // TODO
-            desc.SampleDesc.Count = 1;
-            desc.SampleDesc.Quality = 0;
+            const RenderPassDescriptor* renderPassDescriptor = getRenderPassDescriptor();
+
+            if (const auto depthAttachment = renderPassDescriptor->getDepthAttachement())
+            {
+                desc.DSVFormat = DirectX12::Private::toDirectX12(depthAttachment->format);
+            }
+            assert(renderPassDescriptor->getColorAttachements().size() < 8);
+            desc.NumRenderTargets = static_cast<UINT>(renderPassDescriptor->getColorAttachements().size());
+            for (size_t i = 0; i < renderPassDescriptor->getColorAttachements().size(); i++)
+            {
+                desc.RTVFormats[i] =
+                    DirectX12::Private::toDirectX12(renderPassDescriptor->getColorAttachements()[i].format);
+                // TODO
+                desc.SampleDesc.Count = 1;
+                desc.SampleDesc.Quality = 0;
+            }
         }
 
         const HRESULT hr = getDevice().getNativeDevice()->CreateGraphicsPipelineState(

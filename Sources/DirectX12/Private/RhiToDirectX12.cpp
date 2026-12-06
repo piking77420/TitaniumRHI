@@ -1,6 +1,7 @@
 #include <Private/RhiToDirectX12.hpp>
 
 #include <format>
+#include <limits>
 #include <Titanium/Log.hpp>
 
 namespace TiRHI::DirectX12::Private
@@ -442,6 +443,21 @@ namespace TiRHI::DirectX12::Private
 
             return D3D12_COMPARISON_FUNC_NONE;
         }
+    }
+
+    D3D12_RECT toDirectX12(Rect2D rect)
+    {
+        const int64_t right = static_cast<int64_t>(rect.offset.x) + rect.extend.width;
+        const int64_t bottom = static_cast<int64_t>(rect.offset.y) + rect.extend.height;
+        if (right < std::numeric_limits<LONG>::min() || right > std::numeric_limits<LONG>::max() ||
+            bottom < std::numeric_limits<LONG>::min() || bottom > std::numeric_limits<LONG>::max())
+        {
+            RHI_LOG_ERROR(L"Rect2D exceeds DirectX12 rectangle coordinate limits", RhiApi::DirectX12);
+            return {};
+        }
+
+        return {static_cast<LONG>(rect.offset.x), static_cast<LONG>(rect.offset.y), static_cast<LONG>(right),
+                static_cast<LONG>(bottom)};
     }
 
 } // namespace TiRHI::DirectX12::Private

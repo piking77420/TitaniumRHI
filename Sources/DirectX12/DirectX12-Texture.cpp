@@ -89,8 +89,28 @@ namespace TiRHI::DirectX12
 
         D3D12MA::Allocator& allocator = Device::Private::getAllocator(getDevice());
 
-        const HRESULT hr = allocator.CreateResource(&allocDesc, &desc, D3D12_RESOURCE_STATE_COMMON, nullptr,
-                                                    m_allocation.ReleaseAndGetAddressOf(),
+        D3D12_CLEAR_VALUE optimizedClearValue{};
+        const D3D12_CLEAR_VALUE* optimizedClearValuePtr = nullptr;
+        if ((getFlags() & TextureFlags::RenderTarget) != TextureFlags::None)
+        {
+            optimizedClearValue.Format = desc.Format;
+            if (isDepthFormat(getFormat()))
+            {
+                optimizedClearValue.DepthStencil.Depth = 1.0f;
+                optimizedClearValue.DepthStencil.Stencil = 0;
+            }
+            else
+            {
+                optimizedClearValue.Color[0] = 0.0f;
+                optimizedClearValue.Color[1] = 0.0f;
+                optimizedClearValue.Color[2] = 0.0f;
+                optimizedClearValue.Color[3] = 0.0f;
+            }
+            optimizedClearValuePtr = &optimizedClearValue;
+        }
+
+        const HRESULT hr = allocator.CreateResource(&allocDesc, &desc, D3D12_RESOURCE_STATE_COMMON,
+                                                    optimizedClearValuePtr, m_allocation.ReleaseAndGetAddressOf(),
                                                     IID_PPV_ARGS(m_image.ReleaseAndGetAddressOf()));
 
         if (FAILED(hr))
