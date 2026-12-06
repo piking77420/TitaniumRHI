@@ -9,8 +9,7 @@
 namespace TiRHI::Vulkan
 {
     void makePipelineRenderingCreateInfoKHR(vk::PipelineRenderingCreateInfoKHR& pipelineRenderingCreateInfoKHR,
-                                            std::vector<vk::Format>& format,
-                                            const RenderTargets& renderTarget)
+                                            std::vector<vk::Format>& format, const RenderTargets& renderTarget)
     {
         std::span<const const Vulkan::Texture* const> colorAttachement = renderTarget.getColorAttachements();
         const std::optional<const Vulkan::Texture*> deptAttachament = renderTarget.getDepthAttachement();
@@ -18,7 +17,7 @@ namespace TiRHI::Vulkan
         format.reserve(colorAttachement.size());
         for (const auto& colorAtt : colorAttachement)
             format.emplace_back(Private::toVulkan(colorAtt->getFormat()));
-        
+
         pipelineRenderingCreateInfoKHR.colorAttachmentCount = static_cast<uint32_t>(format.size());
         pipelineRenderingCreateInfoKHR.pColorAttachmentFormats = format.data();
         if (deptAttachament)
@@ -155,7 +154,7 @@ namespace TiRHI::Vulkan
         pipelineDepthStencilStateCreateInfo.pNext = nullptr;
         pipelineDepthStencilStateCreateInfo.flags = {};
 
-        pipelineDepthStencilStateCreateInfo.depthTestEnable = VK_TRUE;
+        pipelineDepthStencilStateCreateInfo.depthTestEnable = getDepthTest();
         pipelineDepthStencilStateCreateInfo.depthWriteEnable = VK_TRUE;
         pipelineDepthStencilStateCreateInfo.depthCompareOp = vk::CompareOp::eLess;
 
@@ -257,7 +256,6 @@ namespace TiRHI::Vulkan
             pipelineInfo.subpass = 0;
             if (getRenderPassDescriptor()->getDepthAttachement())
                 pipelineInfo.pDepthStencilState = &pipelineDepthStencilStateCreateInfo;
-
         }
         else
         {
@@ -272,9 +270,8 @@ namespace TiRHI::Vulkan
             pipelineInfo.pNext = &renderingInfo;
             if (getRenderTarget()->getDepthAttachement())
                 pipelineInfo.pDepthStencilState = &pipelineDepthStencilStateCreateInfo;
-
         }
-        
+
         m_pipeline = getDevice().getNativeDevice().createGraphicsPipeline(nullptr, pipelineInfo).value;
 
         vk::DebugUtilsObjectNameInfoEXT nameInfo{};

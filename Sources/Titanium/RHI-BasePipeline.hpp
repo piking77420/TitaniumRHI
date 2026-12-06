@@ -303,6 +303,17 @@ namespace TiRHI
             return m_vertexInputAttributeDescriptions;
         }
 
+        bool getDepthTest() const
+        {
+            return m_depthTest;
+        }
+
+        T& setDepthTest(bool newDepthTest)
+        {
+            m_depthTest = newDepthTest;
+            return static_cast<T&>(*this);
+        }
+
         CompareOp getDepthCompareOp() const
         {
             return m_depthCompareOp;
@@ -354,6 +365,8 @@ namespace TiRHI
         std::vector<VertexBindingDescription> m_vertexBindingDescriptions;
 
         std::vector<VertexInputAttributeDescription> m_vertexInputAttributeDescriptions;
+
+        bool m_depthTest = false;
 
         CompareOp m_depthCompareOp = CompareOp::Never;
 

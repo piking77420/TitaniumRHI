@@ -1,5 +1,6 @@
 #include <DirectX12-Device.hpp>
 
+#include <array>
 #include <format>
 
 #include <Titanium/Log.hpp>
@@ -187,12 +188,26 @@ namespace TiRHI::DirectX12
             const HRESULT hrQueryInfoQueue = m_device->QueryInterface(IID_PPV_ARGS(&infoQueue));
             if (SUCCEEDED(hrQueryInfoQueue))
             {
+                //  we ignore those message intentially
+                // TODO LOOK If using an default clear value for texture is better
+                std::array ignoredMessageIds{D3D12_MESSAGE_ID_CLEARRENDERTARGETVIEW_MISMATCHINGCLEARVALUE,
+                                             D3D12_MESSAGE_ID_CLEARDEPTHSTENCILVIEW_MISMATCHINGCLEARVALUE};
+                D3D12_INFO_QUEUE_FILTER filter{};
+                filter.DenyList.NumIDs = static_cast<UINT>(ignoredMessageIds.size());
+                filter.DenyList.pIDList = ignoredMessageIds.data();
+                const HRESULT hrAddFilter = infoQueue->AddStorageFilterEntries(&filter);
+                if (FAILED(hrAddFilter))
+                {
+                    RHI_LOG_ERROR(std::format(L"Failed to filter D3D12 clear-value warnings: {}", hrAddFilter),
+                                  RhiApi::DirectX12);
+                }
+
                 /**
                  * Cookie must be provided to properly register message callback (and unregister later).
                  * Set nullptr as cookie will not crash (and no error) but won't work.
                  */
                 infoQueue->RegisterMessageCallback(&validationLayersDebugCallback,
-                                                   D3D12_MESSAGE_CALLBACK_IGNORE_FILTERS, nullptr,
+                                                   static_cast<D3D12_MESSAGE_CALLBACK_FLAGS>(0), nullptr,
                                                    &VLayerCallbackCookie);
 
                 infoQueue->SetBreakOnSeverity(D3D12_MESSAGE_SEVERITY_CORRUPTION, true);
@@ -454,7 +469,10 @@ namespace TiRHI::DirectX12
 
         desc.pDevice = m_device.Get();
         desc.pAdapter = adapter1.Get();
-        desc.Flags = static_cast<D3D12MA::ALLOCATOR_FLAGS>(D3D12MA_RECOMMENDED_ALLOCATOR_FLAGS);
+        // Keep allocator heaps zero-initialized; render/depth resources may be partially cleared.
+        desc.Flags = static_cast<D3D12MA::ALLOCATOR_FLAGS>(
+            static_cast<int>(D3D12MA_RECOMMENDED_ALLOCATOR_FLAGS) &
+            ~static_cast<int>(D3D12MA::ALLOCATOR_FLAG_DEFAULT_POOLS_NOT_ZEROED));
 
         return SUCCEEDED(D3D12MA::CreateAllocator(&desc, m_allocator.ReleaseAndGetAddressOf()));
     }

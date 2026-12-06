@@ -2,7 +2,7 @@
 
 namespace TiRHI::DirectX12
 {
-    bool DescriptorSet::build()
+    bool DescriptorSet::buildImpl()
     {
         return true;
     }

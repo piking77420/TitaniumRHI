@@ -61,6 +61,10 @@ namespace TiRHI::DirectX12
 
         void endRenderPass();
 
+        bool beginRendering(const BeginRendering& beginRendering, RenderTargets& renderTarget);
+
+        void endRendering();
+
         void setViewPort(const Viewport& viewPort);
 
         void setScissors(const Rect2D& rect2d);
@@ -148,6 +152,8 @@ namespace TiRHI::DirectX12
         void trackResource(GraphicPipeline& graphicPipeline);
 
         void trackResource(ComputePipeline& computePipeline);
+
+        void trackResource(RenderTargets& renderTarget);
 
         void trackResource(Private::StagingBuffer&& stagingBuffer);
 

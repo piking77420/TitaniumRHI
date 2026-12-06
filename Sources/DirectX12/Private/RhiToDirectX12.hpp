@@ -36,6 +36,8 @@ namespace TiRHI::DirectX12::Private
 
     D3D12_COMPARISON_FUNC toDirectX12(CompareOp compareOp);
 
+    D3D12_RECT toDirectX12(Rect2D rect);
+
 } // TiRHI::DirectX12::Private
 
 #endif // TITANIUM_DIRECTX12_PRIVATE_RHI_TO_DIRECTX12_H
