@@ -650,7 +650,15 @@ namespace TiRHI::DirectX12
 
                         // ConstantBuffer requires a CBV.
                         // UnorderedAccessBuffer requires a UAV.
-                        const auto* handleBuffer = value.buffer->getSRVHandleFrame();
+                        const TiRHI::DirectX12::Private::DescriptorHandle* handleBuffer = nullptr;
+                        if constexpr (std::is_same_v<T, DescriptorSet::UnorderedAccessBuffer>)
+                        {
+                            handleBuffer = value.buffer->getUAVHandleFrame();
+                        }
+                        else
+                        {
+                            handleBuffer = value.buffer->getSRVHandleFrame();
+                        }
 
                         if (!handleBuffer || handleBuffer->gpuHandle.ptr == 0)
                         {
@@ -968,13 +976,6 @@ namespace TiRHI::DirectX12
                     {
                         re.setLastFrameUsed(submisionValue);
                     }
-                    else if constexpr (std::is_same_v<std::remove_reference_t<decltype(re)>,
-                                                      std::pair<Buffer*, uint32_t>>)
-                    {
-                        auto& resourceAndFrameIndex = re;
-                        if (resourceAndFrameIndex.first)
-                            resourceAndFrameIndex.first->setLastFrameUsed(submisionValue, resourceAndFrameIndex.second);
-                    }
                     else
                     {
                         if (re)
@@ -989,8 +990,7 @@ namespace TiRHI::DirectX12
 
     void CommandList::trackResource(Buffer& buffer)
     {
-        m_trackedResource.emplace_back(std::in_place_type<std::pair<Buffer*, uint32_t>>, &buffer,
-                                       buffer.getCurrentAllocatedFrameIndex());
+        m_trackedResource.emplace_back(&buffer);
     }
 
     void CommandList::trackResource(Sampler& sampler)

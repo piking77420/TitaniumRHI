@@ -437,8 +437,7 @@ namespace TiRHI::Vulkan
                     {
                         if (value.buffer)
                         {
-                            m_trackedResources.emplace_back(std::in_place_type<std::pair<Buffer*, uint32_t>>,
-                                                            value.buffer, value.buffer->getFrameAllocationIndex());
+                            m_trackedResources.emplace_back(value.buffer);
                         }
                     }
                     else
@@ -706,10 +705,10 @@ namespace TiRHI::Vulkan
                         if (tracked)
                             tracked->setLastFrameUsed(submisionValue);
                     }
-                    else if constexpr (std::is_same_v<T, std::pair<Buffer*, uint32_t>>)
+                    else if constexpr (std::is_same_v<T, Buffer*>)
                     {
-                        if (tracked.first)
-                            tracked.first->setLastFrameUsed(submisionValue, tracked.second);
+                        if (tracked)
+                            tracked->setLastFrameUsed(submisionValue);
                     }
                     else if constexpr (std::is_same_v<T, std::pair<DescriptorSet*, uint32_t>>)
                     {
@@ -740,8 +739,7 @@ namespace TiRHI::Vulkan
 
     void CommandList::trackResource(Buffer& buffer)
     {
-        m_trackedResources.emplace_back(std::in_place_type<std::pair<Buffer*, uint32_t>>, &buffer,
-                                        buffer.getFrameAllocationIndex());
+        m_trackedResources.emplace_back(&buffer);
     }
 
     void CommandList::trackResource(GraphicPipeline& graphicPipeline)

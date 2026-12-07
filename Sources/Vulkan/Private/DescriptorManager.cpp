@@ -349,10 +349,9 @@ namespace TiRHI::Vulkan::Private
                             if (!value.buffer)
                                 return;
 
-                            std::span<const Vulkan::Private::AllocatedBuffer> allocatedBuffer =
-                                std::as_const(*value.buffer).getAllocatedBuffer();
+                            const Vulkan::Private::AllocatedBuffer& allocatedBuffer = std::as_const(*value.buffer).getAllocatedBuffer();
 
-                            if (allocatedBuffer.empty())
+                            if (!allocatedBuffer)
                             {
                                 RHI_LOG_ERROR(std::format(L"Descriptor Manager, Buffer {} should be valid before "
                                                           L"binding to descriptor set",
@@ -361,12 +360,15 @@ namespace TiRHI::Vulkan::Private
                                 return;
                             }
 
-                            const uint32_t index = std::max(static_cast<uint32_t>(0), static_cast<uint32_t>(i));
+                            const bool isDynamic = value.buffer->getUpdateMode() == BufferUpdateMode::Dynamic;
+                            const vk::DeviceSize range = static_cast<vk::DeviceSize>(value.buffer->getSize());
+                            const vk::DeviceSize offset =
+                                isDynamic ? static_cast<vk::DeviceSize>(i) * range : static_cast<vk::DeviceSize>(0);
 
                             auto& bufferInfo = vkDescriptorBufferInfo.emplace_back()
-                                                   .setBuffer(allocatedBuffer[index].buffer)
-                                                   .setOffset(0)
-                                                   .setRange(vk::WholeSize);
+                                                   .setBuffer(allocatedBuffer.buffer)
+                                                   .setOffset(offset)
+                                                   .setRange(range);
 
                             descriptorWrite.setDescriptorType(vkDescriptorType<T>::NativeType)
                                 .setPBufferInfo(&bufferInfo);

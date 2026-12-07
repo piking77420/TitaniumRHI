@@ -28,7 +28,7 @@ namespace TiRHI::Vulkan
 
         bool isValid() const
         {
-            return !m_allocatedBuffer.empty();
+            return m_allocatedBuffer.operator bool();
         }
 
         bool isInvalid() const
@@ -47,24 +47,22 @@ namespace TiRHI::Vulkan
 
         vk::Buffer getVkBufferFrame();
 
-        std::span<Vulkan::Private::AllocatedBuffer> getAllocatedBuffer()
+        Vulkan::Private::AllocatedBuffer& getAllocatedBuffer()
         {
             return m_allocatedBuffer;
         }
 
-        std::span<const Vulkan::Private::AllocatedBuffer> getAllocatedBuffer() const
-        {
+       const Vulkan::Private::AllocatedBuffer& getAllocatedBuffer() const
+       {
             return m_allocatedBuffer;
-        }
+       }
 
-        uint32_t getFrameAllocationIndex() const; 
+        uint64_t getLastFrameUsed() const noexcept;
 
-        std::uint64_t getLastFrameUsed(uint32_t frameIndex) const noexcept;
-
-        Buffer& setLastFrameUsed(std::uint64_t value, uint32_t frameIndex) noexcept;
+        Buffer& setLastFrameUsed(std::uint64_t value) noexcept;
 
     private:
-        std::vector<Vulkan::Private::AllocatedBuffer> m_allocatedBuffer;
+        Vulkan::Private::AllocatedBuffer m_allocatedBuffer;
 
         bool build(Device& device, vk::Image image, Format format);
 

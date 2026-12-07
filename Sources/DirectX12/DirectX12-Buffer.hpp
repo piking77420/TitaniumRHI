@@ -32,7 +32,7 @@ namespace TiRHI::DirectX12
 
         bool isValid() const
         {
-            return !m_allocatedBuffers.empty();
+            return m_allocatedBuffer.allocation;
         }
 
         bool isInvalid() const
@@ -55,9 +55,7 @@ namespace TiRHI::DirectX12
 
         const TiRHI::DirectX12::Private::DescriptorHandle* getUAVHandleFrame() const;
 
-        uint32_t getCurrentAllocatedFrameIndex() const;
-
-        Buffer& setLastFrameUsed(uint64_t value, uint32_t frameIndex);
+        Buffer& setLastFrameUsed(uint64_t value);
 
     private:
         struct AllocatedBuffer : public TiRHI::Private::FrameTracked<AllocatedBuffer>
@@ -65,7 +63,7 @@ namespace TiRHI::DirectX12
             MComPtr<D3D12MA::Allocation> allocation;
         };
 
-        std::vector<AllocatedBuffer> m_allocatedBuffers;
+        AllocatedBuffer m_allocatedBuffer;
 
         // TODO MAX FRAME IN FLIGHT
         std::vector<std::optional<TiRHI::DirectX12::Private::DescriptorHandle>> m_srvHandle;
@@ -74,9 +72,8 @@ namespace TiRHI::DirectX12
 
         void destroy();
 
-        AllocatedBuffer* getAllocatedBufferFrame();
-
         bool createHandle();
+
     };
 } // namespace TiRHI::DirectX12
 

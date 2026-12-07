@@ -727,24 +727,6 @@ namespace TiRHI
 
     IMPLEMENT_TO_STRING_TITANIUM(TextureType, RHI_DESCRIPTOR_TEXTURE_TYPE_LIST)
 
-    // Default : for most buffers optimize for Gpu (SSBO, Vertex)
-    // Upload : host wirtable
-    // Readback : for readBacks
-    // TODO / may remove this since staging buffer are now hide
-#define RHI_DESCRIPTOR_BUFFER_MEMORY_TYPE_LIST(X)                                                                      \
-    X(Default)                                                                                                         \
-    X(Upload)                                                                                                          \
-    X(Readback)
-
-    enum struct BufferMemoryType : uint8_t
-    {
-#define X(name) name,
-        RHI_DESCRIPTOR_BUFFER_MEMORY_TYPE_LIST(X)
-#undef X
-    };
-
-    IMPLEMENT_TO_STRING_TITANIUM(BufferMemoryType, RHI_DESCRIPTOR_BUFFER_MEMORY_TYPE_LIST)
-
 #define RHI_BUFFER_USAGE_FLAG_LIST(X)                                                                                  \
     X(None, 0)                                                                                                         \
     X(Vertex, 1u << 0)                                                                                                 \
