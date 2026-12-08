@@ -204,7 +204,8 @@ namespace TiRHI::Vulkan
             for (const auto& entry : getDescriptorSetLayoutEntries())
             {
                 vk::DescriptorSetLayout descriptorSetLayout =
-                    Device::Private::getDescriptorManager(getDevice(), entry.type).getDescriptorSetLayout(entry.layout);
+                    Device::Private::getDescriptorManager(getDevice(), entry.type)
+                        .getOrCreateDescriptorSetLayout(getDevice().getNativeDevice(), entry.layout);
 
                 if (descriptorSetLayout == VK_NULL_HANDLE)
                 {

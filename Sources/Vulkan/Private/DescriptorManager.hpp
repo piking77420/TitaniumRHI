@@ -27,14 +27,14 @@ namespace TiRHI::Vulkan::Private
 
         using DescriptorSetHandle = TiRHI::Vulkan::Private::DescriptorSetHandle;
 
-        std::optional<DescriptorSetHandle> allocAndWriteDescriptors(vk::Device device, const BindingsLayout& layout,
+        std::optional<DescriptorSetHandle> allocDescriptorsHandle(vk::Device device, const BindingsLayout& layout,
                                                                     size_t count);
 
         void release(const BindingsLayout& layout, DescriptorSetHandle& descriptorSetHandle);
 
         void release(const BindingsLayout& layout, size_t poolIndex , vk::DescriptorSet & vkDescriptorSet);
 
-        vk::DescriptorSetLayout getDescriptorSetLayout(const BindingsLayout& layout);
+        vk::DescriptorSetLayout getOrCreateDescriptorSetLayout(vk::Device device, const BindingsLayout& layout);
 
         void addFlag(vk::DescriptorSetLayoutCreateFlags flag)
         {
@@ -46,9 +46,9 @@ namespace TiRHI::Vulkan::Private
             m_descriptorBindingFlags |= flag;
         }
 
-          void addFlag(vk::DescriptorPoolCreateFlags flag)
+        void addFlag(vk::DescriptorPoolCreateFlags flag)
         {
-              descriptorPoolCreateFlags |= flag;
+           descriptorPoolCreateFlags |= flag;
         }
 
 
@@ -90,8 +90,6 @@ namespace TiRHI::Vulkan::Private
         tryGetOrCreateAllocator(vk::Device device, const BindingsLayout& layout, size_t count);
 
         DescriporManager::LayoutCache* vkLayoutFromRhiLayout(vk::Device device, const BindingsLayout& layout);
-
-        void writeDescriptors(DescriptorSetHandle& handle, const BindingsLayout& layout, LayoutCache& layoutCache);
     };
 
 } // TiRHI::Vulkan::Private

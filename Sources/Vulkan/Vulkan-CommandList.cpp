@@ -388,7 +388,7 @@ namespace TiRHI::Vulkan
     {
         if (std::holds_alternative<std::monostate>(m_recordState.pipeline)) [[unlikely]]
             return;
-
+        descriptorSet.onBind();
         std::array<vk::DescriptorSet, 1> vkDescriporSet = {
             DescriptorSet::Private::getDescriptorSetFrame(descriptorSet)};
         std::visit(overloads{[](std::monostate) { ; },
@@ -410,43 +410,7 @@ namespace TiRHI::Vulkan
                                      ComputePipeline::Private::getPipelineLayout(*pipeline), set, vkDescriporSet, {});
                              }},
                    m_recordState.pipeline);
-
-        for (auto& binding : descriptorSet.getBindingsLayout().bindings)
-        {
-            std::visit(
-                [&](auto&& value)
-                {
-                    using T = std::remove_cvref_t<decltype(value)>;
-
-                    if constexpr (std::is_same_v<T, DescriptorSet::SampledTexture>)
-                    {
-                        if (value.texture)
-                            m_trackedResources.emplace_back(value.texture);
-
-                        if (value.sampler)
-                            m_trackedResources.emplace_back(value.sampler);
-                    }
-                    else if constexpr (std::is_same_v<T, DescriptorSet::UnorderedAccessTexture>)
-                    {
-                        if (value.texture)
-                            m_trackedResources.emplace_back(value.texture);
-                    }
-                    else if constexpr (std::is_same_v<T, DescriptorSet::ConstantBuffer> ||
-                                       std::is_same_v<T, DescriptorSet::ReadOnlyBuffer> ||
-                                       std::is_same_v<T, DescriptorSet::UnorderedAccessBuffer>)
-                    {
-                        if (value.buffer)
-                        {
-                            m_trackedResources.emplace_back(value.buffer);
-                        }
-                    }
-                    else
-                    {
-                        static_assert(AlwaysFalse<T>, "Unsupported descriptor binding type");
-                    }
-                },
-                binding);
-        }
+       
         trackResource(descriptorSet);
     }
 
@@ -772,6 +736,49 @@ namespace TiRHI::Vulkan
 
     void CommandList::trackResource(DescriptorSet& descriptorSet)
     {
+        for (auto& binding : descriptorSet.getBindingValueVariant())
+        {
+            std::visit(
+                [&](auto&& value)
+                {
+                    using T = std::remove_cvref_t<decltype(value)>;
+
+                    if constexpr (std::is_same_v<T, std::monostate>)
+                    {
+                        return;
+                    }
+                    else
+                    {
+                        using ValueType = typename T::ValueType;
+                        using ResourceType = typename ValueType::value_type;
+
+                        if constexpr (std::is_same_v<ResourceType, std::pair<Texture*, Sampler*>>)
+                        {
+                            for (const auto& [texture, sampler] : value.values)
+                            {
+                                if (texture)
+                                    m_trackedResources.emplace_back(texture);
+                                if (sampler)
+                                    m_trackedResources.emplace_back(sampler);
+                            }
+                        }
+                        else if constexpr (std::is_same_v<ResourceType, Texture*> ||
+                                           std::is_same_v<ResourceType, Buffer*>)
+                        {
+                            for (auto* resource : value.values)
+                            {
+                                if (resource)
+                                    m_trackedResources.emplace_back(resource);
+                            }
+                        }
+                        else
+                        {
+                            static_assert(AlwaysFalse<T>, "Unsupported descriptor binding value");
+                        }
+                    }
+                },
+                binding);
+        }
         m_trackedResources.emplace_back(std::in_place_type<std::pair<DescriptorSet*, uint32_t>>, &descriptorSet,
                                         getRHI().getCurrentFrame());
     }
