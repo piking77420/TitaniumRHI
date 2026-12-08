@@ -149,6 +149,7 @@ namespace TiRHI
         struct DescriptorSetLayoutEntry
         {
             BindingsLayout layout;
+            DescriptorSetType type = DescriptorSetType::Traditional;
             uint32_t setIndex;
             bool operator==(const DescriptorSetLayoutEntry&) const = default;
         };
@@ -161,7 +162,6 @@ namespace TiRHI
         BaseDescriptorSet(BaseDescriptorSet&& other) noexcept
             : Object<T, TDevice>(std::move(other))
             , m_bindingsLayout(std::exchange(other.m_bindingsLayout, {}))
-            , m_isDirty(std::exchange(other.m_isDirty, {}))
         {
         }
 
@@ -171,7 +171,6 @@ namespace TiRHI
                 return *this;
             Object<T, TDevice>::operator=(std::move(other));
             m_bindingsLayout = std::exchange(other.m_bindingsLayout, {});
-            m_isDirty = std::exchange(other.m_isDirty, {});
 
             return *this;
         }
@@ -271,9 +270,30 @@ namespace TiRHI
             return static_cast<T&>(*this);
         };
 
+        DescriptorSetType getType() const
+        {
+            return m_type;
+        }
+
+        T& setType(DescriptorSetType descriptorSetType)
+        {
+            m_type = descriptorSetType;
+            return static_cast<T&>(*this);
+        }
+
         const BindingsLayout& getBindingsLayout() const
         {
             return m_bindingsLayout;
+        }
+
+        DescriptorSetLayoutEntry asEntry(uint32_t index) const
+        {
+            DescriptorSetLayoutEntry descriptorSetLayoutEntry;
+            descriptorSetLayoutEntry.type = getType();
+            descriptorSetLayoutEntry.setIndex = index;
+            descriptorSetLayoutEntry.layout = m_bindingsLayout;
+
+            return descriptorSetLayoutEntry;
         }
 
         bool build()
@@ -283,9 +303,9 @@ namespace TiRHI
         }
 
     private:
-        BindingsLayout m_bindingsLayout;
+        DescriptorSetType m_type;
 
-        bool m_isDirty = false;
+        BindingsLayout m_bindingsLayout;
     };
 
 } // namespace TiRHI

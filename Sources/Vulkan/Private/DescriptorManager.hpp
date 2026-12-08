@@ -36,6 +36,22 @@ namespace TiRHI::Vulkan::Private
 
         vk::DescriptorSetLayout getDescriptorSetLayout(const BindingsLayout& layout);
 
+        void addFlag(vk::DescriptorSetLayoutCreateFlags flag)
+        {
+            m_descriptorSetLayoutCreateFlags |= flag;
+        }
+
+        void addFlag(vk::DescriptorBindingFlags flag)
+        {
+            m_descriptorBindingFlags |= flag;
+        }
+
+          void addFlag(vk::DescriptorPoolCreateFlags flag)
+        {
+              descriptorPoolCreateFlags |= flag;
+        }
+
+
     private:
         struct PoolCache
         {
@@ -56,6 +72,12 @@ namespace TiRHI::Vulkan::Private
         using DescriptorPoolCache = std::unordered_map<BindingsLayout, std::vector<PoolCache>,
                                                        Vulkan::DescriptorSet::BaseType::BindingsLayoutHash,
                                                        Vulkan::DescriptorSet::BaseType::BindingsLayoutEqual>;
+
+        vk::DescriptorSetLayoutCreateFlags m_descriptorSetLayoutCreateFlags = {};
+
+        vk::DescriptorBindingFlags m_descriptorBindingFlags = {};
+
+        vk::DescriptorPoolCreateFlags descriptorPoolCreateFlags = vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet;
 
         vk::Device m_device = {};
 

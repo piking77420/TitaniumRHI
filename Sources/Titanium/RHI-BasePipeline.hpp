@@ -123,8 +123,8 @@ namespace TiRHI
         {
             uint32_t maxIndex = 0;
 
-            for (const auto& [layout, setIndex] : m_descriptorSetLayoutEntries)
-                maxIndex = std::max(maxIndex, setIndex);
+            for (const auto& entry : m_descriptorSetLayoutEntries)
+                maxIndex = std::max(maxIndex, entry.setIndex);
 
             return maxIndex;
         }

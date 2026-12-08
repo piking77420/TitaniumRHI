@@ -114,6 +114,7 @@ namespace TiRHI
 #define RHI_ADAPTER_FEATURES_LIST(X)                                                                                   \
     X(None)                                                                                                            \
     X(DrawIndirect)                                                                                                    \
+    X(BindlessSet)                                                                                                     \
     X(DynamicRendering)                                                                                                \
     X(RayQuery)                                                                                                        \
     X(RayTracingPipeline)                                                                                              \
@@ -829,11 +830,23 @@ namespace TiRHI
 
     enum struct IndexType : uint8_t
     {
-#define UInt16(name) name,
-        RHI_INDEX_TYPE_LIST(UInt16)
+#define X(name) name,
+        RHI_INDEX_TYPE_LIST(X)
 #undef X
     };
     IMPLEMENT_TO_STRING_TITANIUM(IndexType, RHI_INDEX_TYPE_LIST)
+
+#define RHI_DESCRIPTOR_SET_TYPE_LIST(X) \
+    X(Traditional)                      \
+    X(Bindless)
+
+    enum struct DescriptorSetType : uint8_t
+    {
+#define X(name) name,
+        RHI_DESCRIPTOR_SET_TYPE_LIST(X)
+#undef X
+    };
+    IMPLEMENT_TO_STRING_TITANIUM(DescriptorSetType, RHI_DESCRIPTOR_SET_TYPE_LIST)
 
     using LogCallBackSignature = void (*)(const std::wstring&, RhiApi, RhiMessageSeverity);
 

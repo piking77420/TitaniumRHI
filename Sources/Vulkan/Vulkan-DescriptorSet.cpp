@@ -26,7 +26,8 @@ namespace TiRHI::Vulkan
 
     bool DescriptorSet::buildImpl()
     {
-        TiRHI::Vulkan::Private::DescriporManager& descriporManager = Device::Private::getDescriptorManager(getDevice());
+        TiRHI::Vulkan::Private::DescriporManager& descriporManager =
+            Device::Private::getDescriptorManager(getDevice(), getType());
 
         const std::optional<TiRHI::Vulkan::Private::DescriptorSetHandle> handle =
             descriporManager.allocAndWriteDescriptors(getDevice().getNativeDevice(), getBindingsLayout(),
@@ -57,7 +58,7 @@ namespace TiRHI::Vulkan
         if (m_handle.descriptorCount > 0)
         {
             TiRHI::Vulkan::Private::DescriporManager& descriporManager =
-                Device::Private::getDescriptorManager(getDevice());
+                Device::Private::getDescriptorManager(getDevice(), getType());
 
             bool areEqual = false;
             uint64_t lastFrameUsed = m_handle.descriptorSets[0].getLastFrameUsed();

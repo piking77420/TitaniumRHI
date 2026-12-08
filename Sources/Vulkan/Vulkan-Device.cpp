@@ -19,7 +19,8 @@
 namespace TiRHI::Vulkan
 {
     std::vector<const char*> getDeviceVkExtensionName(const std::span<const AdapterFeatures>& features,
-                                                      vk::PhysicalDeviceFeatures& vkPhysicalDeviceFetures)
+                                                      vk::PhysicalDeviceFeatures& vkPhysicalDeviceFetures,
+                                                      vk::PhysicalDeviceVulkan12Features& vkPhysicalDeviceVulkan12Features)
     {
         std::vector<const char*> out;
 
@@ -39,6 +40,24 @@ namespace TiRHI::Vulkan
                 addUnique(VK_KHR_DRAW_INDIRECT_COUNT_EXTENSION_NAME);
                 vkPhysicalDeviceFetures.multiDrawIndirect = true;
                 vkPhysicalDeviceFetures.drawIndirectFirstInstance = true;
+            case AdapterFeatures::BindlessSet:
+                vkPhysicalDeviceVulkan12Features.descriptorIndexing = vk::True;
+                // Non-uniform indexing
+                vkPhysicalDeviceVulkan12Features.shaderSampledImageArrayNonUniformIndexing = vk::True;
+                vkPhysicalDeviceVulkan12Features.shaderUniformBufferArrayNonUniformIndexing = vk::True;
+                vkPhysicalDeviceVulkan12Features.shaderStorageBufferArrayNonUniformIndexing = vk::True;
+
+                // Update after bind
+                vkPhysicalDeviceVulkan12Features.descriptorBindingSampledImageUpdateAfterBind = vk::True;
+                vkPhysicalDeviceVulkan12Features.descriptorBindingUniformBufferUpdateAfterBind = vk::True;
+                vkPhysicalDeviceVulkan12Features.descriptorBindingStorageBufferUpdateAfterBind = vk::True;
+
+                // Bindless descriptor management
+                vkPhysicalDeviceVulkan12Features.descriptorBindingPartiallyBound = vk::True;
+                vkPhysicalDeviceVulkan12Features.descriptorBindingVariableDescriptorCount = vk::True;
+                vkPhysicalDeviceVulkan12Features.descriptorBindingUpdateUnusedWhilePending = vk::True;
+                vkPhysicalDeviceVulkan12Features.runtimeDescriptorArray = vk::True;
+                break;
             case AdapterFeatures::DynamicRendering:
                 addUnique(VK_KHR_DYNAMIC_RENDERING_EXTENSION_NAME);
                 break;
@@ -294,17 +313,26 @@ namespace TiRHI::Vulkan
         vk::PhysicalDeviceFeatures enabledFeatures{};
         enabledFeatures.samplerAnisotropy = adapter.getProperties().limits.maxAnisotropy > 0.0f;
 
-        // mandatory featurs
-        std::vector<const char*> deviceExtensions = getDeviceVkExtensionName(featuresToEnable, enabledFeatures);
-
         vk::PhysicalDeviceVulkan12Features features12{};
+        std::vector<const char*> deviceExtensions =
+            getDeviceVkExtensionName(featuresToEnable, enabledFeatures, features12);
+
         features12.hostQueryReset = getRHI().getUseTimeStamp();
+        // mandatory featurs
         features12.timelineSemaphore = vk::True;
         features12.drawIndirectCount = enabledFeatures.multiDrawIndirect; // dont touch
 
         if (std::ranges::find(featuresToEnable, AdapterFeatures::DynamicRendering) != featuresToEnable.end())
         {
             features12.pNext = &dynamicRendering;
+        }
+
+        if (std::ranges::find(featuresToEnable, AdapterFeatures::BindlessSet) != featuresToEnable.end())
+        {
+            m_bindlessDescriptorManager.addFlag(vk::DescriptorSetLayoutCreateFlagBits::eUpdateAfterBindPool);
+            m_bindlessDescriptorManager.addFlag(vk::DescriptorPoolCreateFlagBits::eUpdateAfterBind);
+            m_bindlessDescriptorManager.addFlag(vk::DescriptorBindingFlagBits::ePartiallyBound |
+                                                vk::DescriptorBindingFlagBits::eUpdateAfterBind);
         }
 
         vk::DeviceCreateInfo deviceCreateInfo{};

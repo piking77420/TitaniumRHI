@@ -62,7 +62,7 @@ namespace TiRHI::Vulkan
             for (const auto& entry : descriptorSetLayoutEntries)
             {
                 const vk::DescriptorSetLayout descriptorSetLayout =
-                    Device::Private::getDescriptorManager(getDevice()).getDescriptorSetLayout(entry.layout);
+                    Device::Private::getDescriptorManager(getDevice(), entry.type).getDescriptorSetLayout(entry.layout);
                 if (descriptorSetLayout == VK_NULL_HANDLE)
                 {
                     RHI_LOG_ERROR(L"Failed to resolve descriptorSetLayout from pipeline", Api);

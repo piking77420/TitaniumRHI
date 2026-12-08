@@ -194,7 +194,7 @@ namespace TiRHI::Vulkan::Private
         vk::DescriptorPoolCreateInfo descriptorPoolCreateInfo{};
         descriptorPoolCreateInfo.setMaxSets(DescriporManager::CommandPoolCapacity)
             .setPoolSizes(layoutCache->poolSize)
-            .setFlags(vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet);
+            .setFlags(descriptorPoolCreateFlags);
 
         vk::UniqueDescriptorPool pool = device.createDescriptorPoolUnique(descriptorPoolCreateInfo);
         if (!pool)
@@ -222,6 +222,10 @@ namespace TiRHI::Vulkan::Private
 
         std::vector<vk::DescriptorPoolSize> poolSize;
         poolSize.reserve(layout.bindings.size());
+
+        std::vector<vk::DescriptorBindingFlags> bindingFlags;
+        bindingFlags.resize(m_descriptorBindingFlags == vk::DescriptorBindingFlags{0} ? 0 : layout.bindings.size(),
+                        m_descriptorBindingFlags);
 
         for (const auto& binding : layout.bindings)
         {
@@ -271,12 +275,17 @@ namespace TiRHI::Vulkan::Private
             bindings.emplace_back(vkBinding);
         }
 
+        vk::DescriptorSetLayoutBindingFlagsCreateInfo descriptorSetLayoutBindingFlagsCreateInfo{};
+        descriptorSetLayoutBindingFlagsCreateInfo.setPBindingFlags(bindingFlags.data())
+            .setBindingCount(bindingFlags.size());
+
         vk::DescriptorSetLayoutCreateInfo descriptorSetLayoutCreateInfo{};
         // clang-format off
         descriptorSetLayoutCreateInfo
             .setBindings(bindings)
             .setBindingCount(static_cast<uint32_t>(bindings.size()))
-            .setFlags({});
+            .setPNext(m_descriptorBindingFlags != vk::DescriptorBindingFlags{0} ?  &descriptorSetLayoutBindingFlagsCreateInfo : nullptr)
+            .setFlags(m_descriptorSetLayoutCreateFlags);
         // clang-format on
         vk::UniqueDescriptorSetLayout vkLayout = device.createDescriptorSetLayoutUnique(descriptorSetLayoutCreateInfo);
 

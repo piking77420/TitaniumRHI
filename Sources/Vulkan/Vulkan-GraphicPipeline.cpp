@@ -196,15 +196,15 @@ namespace TiRHI::Vulkan
 
         std::vector<vk::DescriptorSetLayout> descriptorSetLayouts;
 
-        uint32_t bindingCount = getDescriptorSetLayoutEntries().size();
+        const uint32_t bindingCount = getDescriptorSetLayoutEntries().size();
 
         if (bindingCount > 0)
         {
             descriptorSetLayouts.resize(getMaxSetIndex() + 1, VK_NULL_HANDLE);
-            for (auto& entry : getDescriptorSetLayoutEntries())
+            for (const auto& entry : getDescriptorSetLayoutEntries())
             {
                 vk::DescriptorSetLayout descriptorSetLayout =
-                    Device::Private::getDescriptorManager(getDevice()).getDescriptorSetLayout(entry.layout);
+                    Device::Private::getDescriptorManager(getDevice(), entry.type).getDescriptorSetLayout(entry.layout);
 
                 if (descriptorSetLayout == VK_NULL_HANDLE)
                 {
