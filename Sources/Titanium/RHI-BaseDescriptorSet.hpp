@@ -22,10 +22,40 @@ namespace TiRHI
         using Sampler = TSampler;
         using _Buffer = TBuffer;
 
+        
+        template <typename T>
+        using BindingValue = std::variant<T, std::vector<T>>;
+
+        template <typename T>
+        static void hashCombineBindingValue(uint32_t& hash, const BindingValue<T>& bindingValue)
+        {
+            hashCombine(hash, bindingValue.index());
+
+            return std::visit(
+                [&](auto&& value) 
+                { 
+                    using VariantBindingValue = std::remove_cvref_t<decltype(value)>;
+
+                    if constexpr (std::is_same_v<std::vector<T>, VariantBindingValue>)
+                    {
+                        hashCombine(hash, value.size());
+                    }
+                    else if constexpr (std::is_same_v<T, VariantBindingValue>)
+                    {
+                        hashCombine(hash, 1);
+                    }
+                    else
+                    {
+                        static_assert(std::is_same_v<VariantBindingValue, T> ||
+                                          std::is_same_v<VariantBindingValue, std::vector<T>>,
+                                      "Unsupported BindingValue");
+                    }
+                }, bindingValue);
+        }
+
         struct BaseBinding
         {
             uint32_t bindingIndex{0};
-            uint32_t count{0};
             ShaderStageFlags shaderStageFlag{0};
 
             auto operator<=>(const BaseBinding&) const = default;
@@ -34,7 +64,6 @@ namespace TiRHI
             {
                 uint32_t hashv = 0;
                 hashCombine(hashv, bindingIndex);
-                hashCombine(hashv, count);
                 hashCombine(hashv, shaderStageFlag);
 
                 return hashv;
@@ -43,33 +72,77 @@ namespace TiRHI
 
         struct SampledTexture : public BaseBinding
         {
-            Texture* texture{nullptr};
-            Sampler* sampler{nullptr};
+            BindingValue<Texture*> texture{nullptr};
+            BindingValue<Sampler*> sampler{nullptr};
             auto operator<=>(const SampledTexture&) const = default;
+
+            uint32_t hash() const
+            {
+                uint32_t hashv = BaseBinding::hash();
+                
+                hashCombineBindingValue(hashv, texture);
+                hashCombineBindingValue(hashv, sampler);
+
+                return hashv;
+            }
         };
 
         struct ConstantBuffer : public BaseBinding
         {
-            _Buffer* buffer{nullptr};
+            BindingValue<_Buffer*> buffer{nullptr};
             auto operator<=>(const ConstantBuffer&) const = default;
+
+            uint32_t hash() const
+            {
+                uint32_t hashv = BaseBinding::hash();
+
+                hashCombineBindingValue(hashv, buffer);
+
+                return hashv;
+            }
         };
 
         struct ReadOnlyBuffer : public BaseBinding
         {
-            _Buffer* buffer{nullptr};
+            BindingValue<_Buffer*> buffer{nullptr};
             auto operator<=>(const ReadOnlyBuffer&) const = default;
+            uint32_t hash() const
+            {
+                uint32_t hashv = BaseBinding::hash();
+
+                hashCombineBindingValue(hashv, buffer);
+
+                return hashv;
+            }
         };
 
         struct UnorderedAccessTexture : public BaseBinding
         {
-            Texture* texture{nullptr};
+            BindingValue<Texture*> texture{nullptr};
             auto operator<=>(const UnorderedAccessTexture&) const = default;
+            uint32_t hash() const
+            {
+                uint32_t hashv = BaseBinding::hash();
+
+                hashCombineBindingValue(hashv, texture);
+
+                return hashv;
+            }
         };
 
         struct UnorderedAccessBuffer : public BaseBinding
         {
-            _Buffer* buffer{nullptr};
+            BindingValue<_Buffer*> buffer{nullptr};
             auto operator<=>(const UnorderedAccessBuffer&) const = default;
+
+             uint32_t hash() const
+             {
+                uint32_t hashv = BaseBinding::hash();
+
+                hashCombineBindingValue(hashv, buffer);
+
+                return hashv;
+             }
         };
 
         using Binding =
@@ -182,35 +255,32 @@ namespace TiRHI
         }
 
         T& bindSampledTexture(ShaderStageFlags shaderStageFlags, Texture* texture, Sampler* sampler,
-                              uint32_t bindingIndex, uint32_t count = 1)
+                              uint32_t bindingIndex)
         {
             if (texture && sampler)
             {
                 Binding& binding = m_bindingsLayout.bindings.emplace_back();
-                SampledTexture& sampledTexture = binding.emplace<SampledTexture>();
+                SampledTexture& sampledTexture = binding.template emplace<SampledTexture>();
                 sampledTexture.bindingIndex = bindingIndex;
-                sampledTexture.count = count;
                 sampledTexture.shaderStageFlag = shaderStageFlags;
-                sampledTexture.texture = texture;
-                sampledTexture.sampler = sampler;
+                sampledTexture.texture.template emplace<Texture*>(texture);
+                sampledTexture.sampler.template emplace<Sampler*>(sampler);
             }
 
             return static_cast<T&>(*this);
         };
 
-        T& bindConstantBuffer(ShaderStageFlags shaderStageFlags, _Buffer* buffer, uint32_t bindingIndex,
-                              uint32_t count = 1)
+        T& bindConstantBuffer(ShaderStageFlags shaderStageFlags, _Buffer* buffer, uint32_t bindingIndex)
         {
             assert(buffer && ((buffer->getUsage() & BufferUsage::Constant) != BufferUsage::None));
 
             if (buffer)
             {
                 Binding& binding = m_bindingsLayout.bindings.emplace_back();
-                ConstantBuffer& constantBuffer = binding.emplace<ConstantBuffer>();
+                ConstantBuffer& constantBuffer = binding.template emplace<ConstantBuffer>();
                 constantBuffer.bindingIndex = bindingIndex;
-                constantBuffer.count = count;
                 constantBuffer.shaderStageFlag = shaderStageFlags;
-                constantBuffer.buffer = buffer;
+                constantBuffer.buffer.template emplace<_Buffer*>(buffer);
             }
 
             return static_cast<T&>(*this);
@@ -224,11 +294,11 @@ namespace TiRHI
             if (buffer)
             {
                 Binding& binding = m_bindingsLayout.bindings.emplace_back();
-                ReadOnlyBuffer& readOnlyBuffer = binding.emplace<ReadOnlyBuffer>();
+                ReadOnlyBuffer& readOnlyBuffer = binding.template emplace<ReadOnlyBuffer>();
                 readOnlyBuffer.bindingIndex = bindingIndex;
                 readOnlyBuffer.count = count;
                 readOnlyBuffer.shaderStageFlag = shaderStageFlags;
-                readOnlyBuffer.buffer = buffer;
+                readOnlyBuffer.buffer.template emplace<_Buffer*>(buffer);
             }
 
             return static_cast<T&>(*this);
@@ -242,11 +312,11 @@ namespace TiRHI
             if (buffer)
             {
                 Binding& binding = m_bindingsLayout.bindings.emplace_back();
-                UnorderedAccessBuffer& constantBuffer = binding.emplace<UnorderedAccessBuffer>();
-                constantBuffer.bindingIndex = bindingIndex;
-                constantBuffer.count = count;
-                constantBuffer.shaderStageFlag = shaderStageFlags;
-                constantBuffer.buffer = buffer;
+                UnorderedAccessBuffer& unorderedAccessBuffer = binding.template emplace<UnorderedAccessBuffer>();
+                unorderedAccessBuffer.bindingIndex = bindingIndex;
+                unorderedAccessBuffer.count = count;
+                unorderedAccessBuffer.shaderStageFlag = shaderStageFlags;
+                unorderedAccessBuffer.buffer.template emplace<_Buffer*>(buffer);
             }
 
             return static_cast<T&>(*this);
@@ -260,11 +330,11 @@ namespace TiRHI
             if (texture)
             {
                 Binding& binding = m_bindingsLayout.bindings.emplace_back();
-                UnorderedAccessTexture& unorderedAccessTexture = binding.emplace<UnorderedAccessTexture>();
+                UnorderedAccessTexture& unorderedAccessTexture = binding.template emplace<UnorderedAccessTexture>();
                 unorderedAccessTexture.bindingIndex = bindingIndex;
                 unorderedAccessTexture.count = count;
                 unorderedAccessTexture.shaderStageFlag = shaderStageFlags;
-                unorderedAccessTexture.texture = texture;
+                unorderedAccessTexture.texture.template emplace<Texture*>(texture);
             }
 
             return static_cast<T&>(*this);
