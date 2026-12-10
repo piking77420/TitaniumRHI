@@ -16,12 +16,14 @@ namespace TiRHI::Vulkan
         return false;
     }
 
-    std::vector<AdapterFeatures> getAdapterFeatures(const std::vector<vk::ExtensionProperties>& extensions,
-                       const vk::PhysicalDeviceDescriptorIndexingFeatures& physicalDeviceDescriptorIndexingFeatures)
+    std::vector<AdapterFeatures>
+    getAdapterFeatures(const std::vector<vk::ExtensionProperties>& extensions,
+                       const vk::PhysicalDeviceDescriptorIndexingFeatures& physicalDeviceDescriptorIndexingFeatures,
+                       const vk::PhysicalDeviceVulkan11Features& features11)
     {
         std::vector<AdapterFeatures> result;
 
-        if (supportExtension(extensions, VK_KHR_DRAW_INDIRECT_COUNT_EXTENSION_NAME))
+        if (features11.shaderDrawParameters && supportExtension(extensions, VK_KHR_DRAW_INDIRECT_COUNT_EXTENSION_NAME))
         {
             result.push_back(AdapterFeatures::DrawIndirect);
         }
@@ -157,8 +159,11 @@ namespace TiRHI::Vulkan
             const std::vector<vk::ExtensionProperties> deviceExtensionProperties =
                 physicalDevice.enumerateDeviceExtensionProperties();
 
-            const auto features = physicalDevice.getFeatures2<vk::PhysicalDeviceFeatures2, vk::PhysicalDeviceDescriptorIndexingFeatures>();
+            const auto features =
+                physicalDevice.getFeatures2<vk::PhysicalDeviceFeatures2, vk::PhysicalDeviceDescriptorIndexingFeatures,
+                                            vk::PhysicalDeviceVulkan11Features>();
             const auto& descriptorIndexingFeatures = features.get<vk::PhysicalDeviceDescriptorIndexingFeatures>();
+            const auto& features11 = features.get<vk::PhysicalDeviceVulkan11Features>();
 
             const vk::PhysicalDeviceProperties properties = physicalDevice.getProperties();
             const std::string_view name{properties.deviceName.data()};
@@ -166,7 +171,8 @@ namespace TiRHI::Vulkan
 
             RHI_LOG_VERBOSE(std::format(L"GPU: {}", wideName), RhiApi::Vulkan);
             m_adapters.emplace_back(Adapter(name,
-                                            getAdapterFeatures(deviceExtensionProperties, descriptorIndexingFeatures),
+                                            getAdapterFeatures(deviceExtensionProperties, descriptorIndexingFeatures,
+                                                               features11),
                                             getDeviceProperty(physicalDevice), properties.vendorID));
         }
 

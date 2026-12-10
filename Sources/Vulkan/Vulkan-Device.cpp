@@ -18,9 +18,11 @@
 
 namespace TiRHI::Vulkan
 {
-    std::vector<const char*> getDeviceVkExtensionName(const std::span<const AdapterFeatures>& features,
-                                                      vk::PhysicalDeviceFeatures& vkPhysicalDeviceFetures,
-                                                      vk::PhysicalDeviceVulkan12Features& vkPhysicalDeviceVulkan12Features)
+    std::vector<const char*>
+    getDeviceVkExtensionName(const std::span<const AdapterFeatures>& features,
+                             vk::PhysicalDeviceFeatures& vkPhysicalDeviceFetures,
+                             vk::PhysicalDeviceVulkan11Features& features11,
+                             vk::PhysicalDeviceVulkan12Features& vkPhysicalDeviceVulkan12Features)
     {
         std::vector<const char*> out;
 
@@ -40,6 +42,8 @@ namespace TiRHI::Vulkan
                 addUnique(VK_KHR_DRAW_INDIRECT_COUNT_EXTENSION_NAME);
                 vkPhysicalDeviceFetures.multiDrawIndirect = true;
                 vkPhysicalDeviceFetures.drawIndirectFirstInstance = true;
+                features11.shaderDrawParameters = vk::True;
+                break;
             case AdapterFeatures::BindlessSet:
                 vkPhysicalDeviceVulkan12Features.descriptorIndexing = vk::True;
                 // Non-uniform indexing
@@ -313,9 +317,11 @@ namespace TiRHI::Vulkan
         vk::PhysicalDeviceFeatures enabledFeatures{};
         enabledFeatures.samplerAnisotropy = adapter.getProperties().limits.maxAnisotropy > 0.0f;
 
+        vk::PhysicalDeviceVulkan11Features features11{};
         vk::PhysicalDeviceVulkan12Features features12{};
+        features12.pNext = &features11;
         std::vector<const char*> deviceExtensions =
-            getDeviceVkExtensionName(featuresToEnable, enabledFeatures, features12);
+            getDeviceVkExtensionName(featuresToEnable, enabledFeatures, features11, features12);
 
         features12.hostQueryReset = getRHI().getUseTimeStamp();
         // mandatory featurs
@@ -324,7 +330,7 @@ namespace TiRHI::Vulkan
 
         if (std::ranges::find(featuresToEnable, AdapterFeatures::DynamicRendering) != featuresToEnable.end())
         {
-            features12.pNext = &dynamicRendering;
+            features11.pNext = &dynamicRendering;
         }
 
         if (std::ranges::find(featuresToEnable, AdapterFeatures::BindlessSet) != featuresToEnable.end())
