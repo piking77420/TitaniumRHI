@@ -59,7 +59,6 @@ namespace TiRHI
         {
             using ValueType = std::vector<_Buffer*>;
 
-            uint32_t count = 0;
             auto operator<=>(const ReadOnlyBuffer&) const = default;
         };
 
