@@ -818,7 +818,7 @@ namespace TiRHI::DirectX12
             // TODO use it above
             assert(size % 4 == 0);
             const UINT rootParameterIndex = pipelineInfo.ptrLayour->spaceDescriptor.pushConstantParameterIndex;
-            m_commandList->SetGraphicsRoot32BitConstants(rootParameterIndex, static_cast<UINT>(size / 4), data, 0);
+            m_commandList->SetGraphicsRoot32BitConstants(PushConstantRegister, static_cast<UINT>(size / 4), data, 0);
         }
     }
 

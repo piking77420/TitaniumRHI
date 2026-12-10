@@ -42,6 +42,9 @@ namespace TiRHI
         static_assert(value < sizeof...(Ts), "Type not found in variant");
     };
 
+    static constexpr uint32_t PushConstantSpace = 100;
+    static constexpr uint32_t PushConstantRegister = 0;
+
     template<typename T, typename Variant>
     inline constexpr std::size_t VariantIndexV = VariantIndex<T, Variant>::value;
 
@@ -836,8 +839,8 @@ namespace TiRHI
     };
     IMPLEMENT_TO_STRING_TITANIUM(IndexType, RHI_INDEX_TYPE_LIST)
 
-#define RHI_DESCRIPTOR_SET_TYPE_LIST(X) \
-    X(Traditional)                      \
+#define RHI_DESCRIPTOR_SET_TYPE_LIST(X)                                                                                \
+    X(Traditional)                                                                                                     \
     X(Bindless)
 
     enum struct DescriptorSetType : uint8_t
