@@ -54,9 +54,9 @@ namespace TiRHI::Vulkan
                 return device.m_vmaAllocator.vmaAllocator;
             }
 
-            static TiRHI::Vulkan::Private::DescriporManager& getDescriptorManager(Device& device)
+            static TiRHI::Vulkan::Private::DescriporManager& getDescriptorManager(Device& device, DescriptorSetType type)
             {
-                return device.m_descriporManager;
+                return type == DescriptorSetType::Traditional ? device.m_descriporManager : device.m_bindlessDescriptorManager;
             }
 
             static uint64_t getNextSubmissionValue(const Device& device);
@@ -161,6 +161,8 @@ namespace TiRHI::Vulkan
         VolkDeviceTable m_dispatch{};
 
         TiRHI::Vulkan::Private::DescriporManager m_descriporManager;
+
+        TiRHI::Vulkan::Private::DescriporManager m_bindlessDescriptorManager;
 
         Allocator m_vmaAllocator;
 

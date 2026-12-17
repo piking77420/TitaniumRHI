@@ -27,14 +27,30 @@ namespace TiRHI::Vulkan::Private
 
         using DescriptorSetHandle = TiRHI::Vulkan::Private::DescriptorSetHandle;
 
-        std::optional<DescriptorSetHandle> allocAndWriteDescriptors(vk::Device device, const BindingsLayout& layout,
+        std::optional<DescriptorSetHandle> allocDescriptorsHandle(vk::Device device, const BindingsLayout& layout,
                                                                     size_t count);
 
         void release(const BindingsLayout& layout, DescriptorSetHandle& descriptorSetHandle);
 
         void release(const BindingsLayout& layout, size_t poolIndex , vk::DescriptorSet & vkDescriptorSet);
 
-        vk::DescriptorSetLayout getDescriptorSetLayout(const BindingsLayout& layout);
+        vk::DescriptorSetLayout getOrCreateDescriptorSetLayout(vk::Device device, const BindingsLayout& layout);
+
+        void addFlag(vk::DescriptorSetLayoutCreateFlags flag)
+        {
+            m_descriptorSetLayoutCreateFlags |= flag;
+        }
+
+        void addFlag(vk::DescriptorBindingFlags flag)
+        {
+            m_descriptorBindingFlags |= flag;
+        }
+
+        void addFlag(vk::DescriptorPoolCreateFlags flag)
+        {
+           descriptorPoolCreateFlags |= flag;
+        }
+
 
     private:
         struct PoolCache
@@ -57,6 +73,12 @@ namespace TiRHI::Vulkan::Private
                                                        Vulkan::DescriptorSet::BaseType::BindingsLayoutHash,
                                                        Vulkan::DescriptorSet::BaseType::BindingsLayoutEqual>;
 
+        vk::DescriptorSetLayoutCreateFlags m_descriptorSetLayoutCreateFlags = {};
+
+        vk::DescriptorBindingFlags m_descriptorBindingFlags = {};
+
+        vk::DescriptorPoolCreateFlags descriptorPoolCreateFlags = vk::DescriptorPoolCreateFlagBits::eFreeDescriptorSet;
+
         vk::Device m_device = {};
 
         DescriptorLayoutCache m_descriptorLayoutMap;
@@ -68,8 +90,6 @@ namespace TiRHI::Vulkan::Private
         tryGetOrCreateAllocator(vk::Device device, const BindingsLayout& layout, size_t count);
 
         DescriporManager::LayoutCache* vkLayoutFromRhiLayout(vk::Device device, const BindingsLayout& layout);
-
-        void writeDescriptors(DescriptorSetHandle& handle, const BindingsLayout& layout, LayoutCache& layoutCache);
     };
 
 } // TiRHI::Vulkan::Private

@@ -44,17 +44,6 @@ namespace TiRHI
             return m_usage;
         }
 
-        _Derived& setMemoryType(BufferMemoryType memoryType)
-        {
-            m_memoryType = memoryType;
-            return static_cast<T&>(*this);
-        }
-
-        BufferMemoryType getMemoryType() const
-        {
-            return m_memoryType;
-        }
-
         _Derived& setUpdateMode(BufferUpdateMode updateMode)
         {
             m_updateMode = updateMode;
@@ -138,8 +127,6 @@ namespace TiRHI
         uint64_t m_size = {};
 
         BufferUsage m_usage{BufferUsage::None};
-
-        BufferMemoryType m_memoryType{};
 
         BufferUpdateMode m_updateMode;
 

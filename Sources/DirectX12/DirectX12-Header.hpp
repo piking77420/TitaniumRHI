@@ -22,6 +22,7 @@ namespace TiRHI::DirectX12
     {
         return mipLevel + arrayLayer * mipLevelCount + planeSlice * mipLevelCount * arrayLayerCount;
     }
+
 } // namespace TiRHI::DirectX12
 
 #endif // TITANIUM_DIRECTX12_HEADER_H

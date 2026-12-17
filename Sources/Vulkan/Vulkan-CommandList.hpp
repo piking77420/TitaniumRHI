@@ -111,7 +111,7 @@ namespace TiRHI::Vulkan
         std::vector<vk::UniqueCommandBuffer> m_commandBuffer;
 
         using TrackedResource =
-            std::variant<Texture*, Sampler*, std::pair<Buffer*, uint32_t>, RenderTargets*, GraphicPipeline*,
+            std::variant<Texture*, Sampler*, Buffer*, RenderTargets*, GraphicPipeline*,
                          ComputePipeline*, std::pair<DescriptorSet*, uint32_t>, Private::StagingBuffer>;
         std::vector<TrackedResource> m_trackedResources;
 

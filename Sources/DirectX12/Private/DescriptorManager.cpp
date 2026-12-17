@@ -299,8 +299,8 @@ namespace TiRHI::DirectX12::Private
             spaceDescriptor.pushConstantParameterIndex = static_cast<uint32_t>(parameters.size());
             auto& pushConstantParameter = parameters.emplace_back();
             pushConstantParameter.ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
-            pushConstantParameter.Constants.ShaderRegister = 0; // b0
-            pushConstantParameter.Constants.RegisterSpace = 0;
+            pushConstantParameter.Constants.ShaderRegister = static_cast<UINT>(PushConstantRegister); // b0
+            pushConstantParameter.Constants.RegisterSpace = static_cast<UINT>(PushConstantSpace);
             pushConstantParameter.Constants.Num32BitValues = pushConstant->size; // 16 * 4 = 64 bytes
             pushConstantParameter.ShaderVisibility = std::popcount(static_cast<uint32_t>(pushConstant->flag)) >= 2
                                                          ? D3D12_SHADER_VISIBILITY_ALL

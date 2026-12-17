@@ -42,6 +42,9 @@ namespace TiRHI
         static_assert(value < sizeof...(Ts), "Type not found in variant");
     };
 
+    static constexpr uint32_t PushConstantSpace = 100;
+    static constexpr uint32_t PushConstantRegister = 0;
+
     template<typename T, typename Variant>
     inline constexpr std::size_t VariantIndexV = VariantIndex<T, Variant>::value;
 
@@ -114,6 +117,7 @@ namespace TiRHI
 #define RHI_ADAPTER_FEATURES_LIST(X)                                                                                   \
     X(None)                                                                                                            \
     X(DrawIndirect)                                                                                                    \
+    X(BindlessSet)                                                                                                     \
     X(DynamicRendering)                                                                                                \
     X(RayQuery)                                                                                                        \
     X(RayTracingPipeline)                                                                                              \
@@ -727,24 +731,6 @@ namespace TiRHI
 
     IMPLEMENT_TO_STRING_TITANIUM(TextureType, RHI_DESCRIPTOR_TEXTURE_TYPE_LIST)
 
-    // Default : for most buffers optimize for Gpu (SSBO, Vertex)
-    // Upload : host wirtable
-    // Readback : for readBacks
-    // TODO / may remove this since staging buffer are now hide
-#define RHI_DESCRIPTOR_BUFFER_MEMORY_TYPE_LIST(X)                                                                      \
-    X(Default)                                                                                                         \
-    X(Upload)                                                                                                          \
-    X(Readback)
-
-    enum struct BufferMemoryType : uint8_t
-    {
-#define X(name) name,
-        RHI_DESCRIPTOR_BUFFER_MEMORY_TYPE_LIST(X)
-#undef X
-    };
-
-    IMPLEMENT_TO_STRING_TITANIUM(BufferMemoryType, RHI_DESCRIPTOR_BUFFER_MEMORY_TYPE_LIST)
-
 #define RHI_BUFFER_USAGE_FLAG_LIST(X)                                                                                  \
     X(None, 0)                                                                                                         \
     X(Vertex, 1u << 0)                                                                                                 \
@@ -847,11 +833,23 @@ namespace TiRHI
 
     enum struct IndexType : uint8_t
     {
-#define UInt16(name) name,
-        RHI_INDEX_TYPE_LIST(UInt16)
+#define X(name) name,
+        RHI_INDEX_TYPE_LIST(X)
 #undef X
     };
     IMPLEMENT_TO_STRING_TITANIUM(IndexType, RHI_INDEX_TYPE_LIST)
+
+#define RHI_DESCRIPTOR_SET_TYPE_LIST(X)                                                                                \
+    X(Traditional)                                                                                                     \
+    X(Bindless)
+
+    enum struct DescriptorSetType : uint8_t
+    {
+#define X(name) name,
+        RHI_DESCRIPTOR_SET_TYPE_LIST(X)
+#undef X
+    };
+    IMPLEMENT_TO_STRING_TITANIUM(DescriptorSetType, RHI_DESCRIPTOR_SET_TYPE_LIST)
 
     using LogCallBackSignature = void (*)(const std::wstring&, RhiApi, RhiMessageSeverity);
 

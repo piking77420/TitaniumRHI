@@ -16,11 +16,14 @@ namespace TiRHI::Vulkan
         return false;
     }
 
-    std::vector<AdapterFeatures> getAdapterFeatures(const std::vector<vk::ExtensionProperties>& extensions)
+    std::vector<AdapterFeatures>
+    getAdapterFeatures(const std::vector<vk::ExtensionProperties>& extensions,
+                       const vk::PhysicalDeviceDescriptorIndexingFeatures& physicalDeviceDescriptorIndexingFeatures,
+                       const vk::PhysicalDeviceVulkan11Features& features11)
     {
         std::vector<AdapterFeatures> result;
 
-        if (supportExtension(extensions, VK_KHR_DRAW_INDIRECT_COUNT_EXTENSION_NAME))
+        if (features11.shaderDrawParameters && supportExtension(extensions, VK_KHR_DRAW_INDIRECT_COUNT_EXTENSION_NAME))
         {
             result.push_back(AdapterFeatures::DrawIndirect);
         }
@@ -35,6 +38,16 @@ namespace TiRHI::Vulkan
         if (accelerationStructure && supportExtension(extensions, VK_KHR_RAY_QUERY_EXTENSION_NAME))
         {
             result.push_back(AdapterFeatures::RayQuery);
+        }
+
+        if (physicalDeviceDescriptorIndexingFeatures.shaderSampledImageArrayNonUniformIndexing &&
+            physicalDeviceDescriptorIndexingFeatures.descriptorBindingSampledImageUpdateAfterBind &&
+            physicalDeviceDescriptorIndexingFeatures.shaderUniformBufferArrayNonUniformIndexing &&
+            physicalDeviceDescriptorIndexingFeatures.descriptorBindingUniformBufferUpdateAfterBind &&
+            physicalDeviceDescriptorIndexingFeatures.shaderStorageBufferArrayNonUniformIndexing &&
+            physicalDeviceDescriptorIndexingFeatures.descriptorBindingStorageBufferUpdateAfterBind)
+        {
+            result.push_back(AdapterFeatures::BindlessSet);
         }
 
         if (accelerationStructure && supportExtension(extensions, VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME))
@@ -146,12 +159,20 @@ namespace TiRHI::Vulkan
             const std::vector<vk::ExtensionProperties> deviceExtensionProperties =
                 physicalDevice.enumerateDeviceExtensionProperties();
 
+            const auto features =
+                physicalDevice.getFeatures2<vk::PhysicalDeviceFeatures2, vk::PhysicalDeviceDescriptorIndexingFeatures,
+                                            vk::PhysicalDeviceVulkan11Features>();
+            const auto& descriptorIndexingFeatures = features.get<vk::PhysicalDeviceDescriptorIndexingFeatures>();
+            const auto& features11 = features.get<vk::PhysicalDeviceVulkan11Features>();
+
             const vk::PhysicalDeviceProperties properties = physicalDevice.getProperties();
             const std::string_view name{properties.deviceName.data()};
             const std::wstring wideName(name.begin(), name.end());
 
             RHI_LOG_VERBOSE(std::format(L"GPU: {}", wideName), RhiApi::Vulkan);
-            m_adapters.emplace_back(Adapter(name, getAdapterFeatures(deviceExtensionProperties),
+            m_adapters.emplace_back(Adapter(name,
+                                            getAdapterFeatures(deviceExtensionProperties, descriptorIndexingFeatures,
+                                                               features11),
                                             getDeviceProperty(physicalDevice), properties.vendorID));
         }
 

@@ -128,7 +128,7 @@ namespace TiRHI::DirectX12
             }
         } m_recordStateD3D12;
 
-        using TrackedResource = std::variant<Texture*, Sampler*, std::pair<Buffer*, uint32_t>, GraphicPipeline*,
+        using TrackedResource = std::variant<Texture*, Sampler*, Buffer*, GraphicPipeline*,
                                              ComputePipeline*, Private::StagingBuffer>;
 
         std::vector<MComPtr<ID3D12CommandAllocator>> m_allocators;

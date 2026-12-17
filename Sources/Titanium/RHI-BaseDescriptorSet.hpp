@@ -18,15 +18,15 @@ namespace TiRHI
     class BaseDescriptorSet : public Object<T, TDevice>
     {
     public:
-        using Texture = TTexture;
-        using Sampler = TSampler;
+        using _Texture = TTexture;
+        using _Sampler = TSampler;
         using _Buffer = TBuffer;
 
         struct BaseBinding
         {
             uint32_t bindingIndex{0};
-            uint32_t count{0};
             ShaderStageFlags shaderStageFlag{0};
+            uint32_t count = 0;
 
             auto operator<=>(const BaseBinding&) const = default;
 
@@ -34,8 +34,8 @@ namespace TiRHI
             {
                 uint32_t hashv = 0;
                 hashCombine(hashv, bindingIndex);
-                hashCombine(hashv, count);
                 hashCombine(hashv, shaderStageFlag);
+                hashCombine(hashv, count);
 
                 return hashv;
             }
@@ -43,32 +43,36 @@ namespace TiRHI
 
         struct SampledTexture : public BaseBinding
         {
-            Texture* texture{nullptr};
-            Sampler* sampler{nullptr};
+            using ValueType = std::vector<std::pair<_Texture*, _Sampler*>>;
+
             auto operator<=>(const SampledTexture&) const = default;
         };
 
         struct ConstantBuffer : public BaseBinding
         {
-            _Buffer* buffer{nullptr};
+            using ValueType = std::vector<_Buffer*>;
+
             auto operator<=>(const ConstantBuffer&) const = default;
         };
 
         struct ReadOnlyBuffer : public BaseBinding
         {
-            _Buffer* buffer{nullptr};
+            using ValueType = std::vector<_Buffer*>;
+
             auto operator<=>(const ReadOnlyBuffer&) const = default;
         };
 
         struct UnorderedAccessTexture : public BaseBinding
         {
-            Texture* texture{nullptr};
+            using ValueType = std::vector<_Texture*>;
+
             auto operator<=>(const UnorderedAccessTexture&) const = default;
         };
 
         struct UnorderedAccessBuffer : public BaseBinding
         {
-            _Buffer* buffer{nullptr};
+            using ValueType = std::vector<_Buffer*>;
+
             auto operator<=>(const UnorderedAccessBuffer&) const = default;
         };
 
@@ -113,13 +117,13 @@ namespace TiRHI
             void computeHash()
             {
                 cachedHash = 0;
-
+                /*
                 // Canonicalize binding order.
                 // may use better algo
                 std::ranges::sort(
                     bindings, {}, [](const Binding& binding)
                     { return std::visit([](const auto& value) { return value.bindingIndex; }, binding); });
-
+                    */
                 for (const Binding& binding : bindings)
                 {
                     const uint32_t bindingHash = std::visit([](const auto& value) { return value.hash(); }, binding);
@@ -149,9 +153,29 @@ namespace TiRHI
         struct DescriptorSetLayoutEntry
         {
             BindingsLayout layout;
+            DescriptorSetType type = DescriptorSetType::Traditional;
             uint32_t setIndex;
             bool operator==(const DescriptorSetLayoutEntry&) const = default;
         };
+
+        template<typename V>
+        struct BindingStorage
+        {
+            using ValueType = typename V::ValueType;
+
+            ValueType values;
+        };
+
+        template<typename Variant>
+        struct VariantValueType;
+
+        template<typename... Ts>
+        struct VariantValueType<std::variant<Ts...>>
+        {
+            using type = std::variant<std::monostate, BindingStorage<Ts>...>;
+        };
+
+        using BindingValueVariant = typename VariantValueType<Binding>::type;
 
         BaseDescriptorSet() = delete;
         ~BaseDescriptorSet() = default;
@@ -162,6 +186,9 @@ namespace TiRHI
             : Object<T, TDevice>(std::move(other))
             , m_bindingsLayout(std::exchange(other.m_bindingsLayout, {}))
             , m_isDirty(std::exchange(other.m_isDirty, {}))
+            , m_hasBeenBuild(std::exchange(other.m_hasBeenBuild, {}))
+            , m_bindingValues(std::exchange(other.m_bindingValues, {}))
+
         {
         }
 
@@ -172,7 +199,8 @@ namespace TiRHI
             Object<T, TDevice>::operator=(std::move(other));
             m_bindingsLayout = std::exchange(other.m_bindingsLayout, {});
             m_isDirty = std::exchange(other.m_isDirty, {});
-
+            m_hasBeenBuild = std::exchange(other.m_hasBeenBuild, {});
+            m_bindingValues = std::exchange(other.m_bindingValues, {});
             return *this;
         }
 
@@ -182,110 +210,166 @@ namespace TiRHI
             static_assert(std::derived_from<T, BaseDescriptorSet<T, TDevice, TTexture, TSampler, _Buffer>>);
         }
 
-        T& bindSampledTexture(ShaderStageFlags shaderStageFlags, Texture* texture, Sampler* sampler,
-                              uint32_t bindingIndex, uint32_t count = 1)
+        template<typename V>
+        T& declare(ShaderStageFlags shaderStageFlags, uint32_t bindingIndex, uint32_t count = 1)
         {
-            if (texture && sampler)
+            if (!isValidBindingDeclaration(count))
+                return static_cast<T&>(*this);
+
+            const size_t targetBindingCount = bindingIndex + 1;
+            if (m_bindingsLayout.bindings.size() < targetBindingCount)
             {
-                Binding& binding = m_bindingsLayout.bindings.emplace_back();
-                SampledTexture& sampledTexture = binding.emplace<SampledTexture>();
-                sampledTexture.bindingIndex = bindingIndex;
-                sampledTexture.count = count;
-                sampledTexture.shaderStageFlag = shaderStageFlags;
-                sampledTexture.texture = texture;
-                sampledTexture.sampler = sampler;
+                m_bindingsLayout.bindings.resize(targetBindingCount);
             }
+            auto& bindingVariant = m_bindingsLayout.bindings[bindingIndex];
+            auto& binding = bindingVariant.template emplace<V>();
+
+            binding.bindingIndex = bindingIndex;
+            binding.shaderStageFlag = shaderStageFlags;
+            binding.count = count;
+
+            const size_t targetSize = static_cast<size_t>(bindingIndex) + 1;
+
+            if (m_bindingValues.size() < targetSize)
+            {
+                m_bindingValues.resize(targetSize);
+            }
+
+            m_bindingValues[bindingIndex].template emplace<BindingStorage<V>>();
 
             return static_cast<T&>(*this);
         };
 
-        T& bindConstantBuffer(ShaderStageFlags shaderStageFlags, _Buffer* buffer, uint32_t bindingIndex,
-                              uint32_t count = 1)
-        {
-            assert(buffer && ((buffer->getUsage() & BufferUsage::Constant) != BufferUsage::None));
 
-            if (buffer)
+        template<typename V>
+        T& write(uint32_t bindingIndex, typename V::ValueType&& valueType, uint32_t elementOffset = 0)
+        {
+            if (bindingIndex >= m_bindingValues.size())
             {
-                Binding& binding = m_bindingsLayout.bindings.emplace_back();
-                ConstantBuffer& constantBuffer = binding.emplace<ConstantBuffer>();
-                constantBuffer.bindingIndex = bindingIndex;
-                constantBuffer.count = count;
-                constantBuffer.shaderStageFlag = shaderStageFlags;
-                constantBuffer.buffer = buffer;
+                RHI_LOG_ERROR(std::format(L"Descriptor set {} : invalid binding index to write index : {}",
+                                          this->getNameW(), bindingIndex),
+                              T::Api);
+
+                 return static_cast<T&>(*this);
             }
+
+            const auto& bindingVariant = m_bindingsLayout.bindings.at(bindingIndex);
+
+            if (!std::holds_alternative<V>(bindingVariant))
+            {
+                RHI_LOG_ERROR(std::format(L"Descriptor set {} : invalid binding type to write",
+                                          this->getNameW()),
+                              T::Api);
+                return static_cast<T&>(*this);
+            }
+
+            const auto& binding = std::get<V>(bindingVariant);
+
+            if (elementOffset >= binding.count)
+            {
+                RHI_LOG_ERROR(
+                    std::format(L"Descriptor set {} : offset to write out of bounds", this->getNameW(), elementOffset),
+                    T::Api);
+                return static_cast<T&>(*this);
+            }
+
+            auto& bindingValue = m_bindingValues[bindingIndex];
+            // an vector
+            auto& values = std::get<BindingStorage<V>>(bindingValue).values;
+
+            const size_t targetSize = static_cast<size_t>(elementOffset) + valueType.size();
+
+            if (targetSize > binding.count)
+            {
+                // Log error
+                return static_cast<T&>(*this);
+            }
+
+            if (values.size() < targetSize)
+            {
+                values.resize(targetSize);
+            }
+
+            std::copy(valueType.begin(), valueType.end(), values.begin() + elementOffset);
+            m_isDirty = true;
 
             return static_cast<T&>(*this);
         };
 
-        T& bindReadOnlyBuffer(ShaderStageFlags shaderStageFlags, _Buffer* buffer, uint32_t bindingIndex,
-                              uint32_t count = 1)
+        DescriptorSetType getType() const
         {
-            assert(buffer && ((buffer->getUsage() & BufferUsage::Raw) != BufferUsage::None));
+            return m_type;
+        }
 
-            if (buffer)
-            {
-                Binding& binding = m_bindingsLayout.bindings.emplace_back();
-                ReadOnlyBuffer& readOnlyBuffer = binding.emplace<ReadOnlyBuffer>();
-                readOnlyBuffer.bindingIndex = bindingIndex;
-                readOnlyBuffer.count = count;
-                readOnlyBuffer.shaderStageFlag = shaderStageFlags;
-                readOnlyBuffer.buffer = buffer;
-            }
-
-            return static_cast<T&>(*this);
-        };
-
-        T& bindUnorderAccesBuffer(ShaderStageFlags shaderStageFlags, _Buffer* buffer, uint32_t bindingIndex,
-                                  uint32_t count = 1)
+        T& setType(DescriptorSetType descriptorSetType)
         {
-            assert(buffer && ((buffer->getUsage() & BufferUsage::UnorderedAccess) != BufferUsage::None));
-
-            if (buffer)
-            {
-                Binding& binding = m_bindingsLayout.bindings.emplace_back();
-                UnorderedAccessBuffer& constantBuffer = binding.emplace<UnorderedAccessBuffer>();
-                constantBuffer.bindingIndex = bindingIndex;
-                constantBuffer.count = count;
-                constantBuffer.shaderStageFlag = shaderStageFlags;
-                constantBuffer.buffer = buffer;
-            }
-
+            m_type = descriptorSetType;
             return static_cast<T&>(*this);
-        };
-
-        T& bindUnorderAccesTexture(ShaderStageFlags shaderStageFlags, Texture* texture, uint32_t bindingIndex,
-                                   uint32_t count = 1)
-        {
-            assert(texture && ((texture->getFlags() & TextureFlags::UnorderedAccess) != TextureFlags::None));
-
-            if (texture)
-            {
-                Binding& binding = m_bindingsLayout.bindings.emplace_back();
-                UnorderedAccessTexture& unorderedAccessTexture = binding.emplace<UnorderedAccessTexture>();
-                unorderedAccessTexture.bindingIndex = bindingIndex;
-                unorderedAccessTexture.count = count;
-                unorderedAccessTexture.shaderStageFlag = shaderStageFlags;
-                unorderedAccessTexture.texture = texture;
-            }
-
-            return static_cast<T&>(*this);
-        };
+        }
 
         const BindingsLayout& getBindingsLayout() const
         {
             return m_bindingsLayout;
         }
 
-        bool build()
+        DescriptorSetLayoutEntry asEntry(uint32_t index) const
         {
-            m_bindingsLayout.computeHash();
-            return static_cast<T&>(*this).buildImpl();
+            DescriptorSetLayoutEntry descriptorSetLayoutEntry;
+            descriptorSetLayoutEntry.type = getType();
+            descriptorSetLayoutEntry.setIndex = index;
+            descriptorSetLayoutEntry.layout = m_bindingsLayout;
+
+            return descriptorSetLayoutEntry;
         }
 
+        std::span<const BindingValueVariant> getBindingValueVariant() const
+        {
+            return m_bindingValues;
+        }
+
+        bool build()
+        {
+            assert(!m_hasBeenBuild);
+
+            if (m_hasBeenBuild)
+                return false;
+
+            m_bindingsLayout.computeHash();
+            const bool success = static_cast<T&>(*this).buildImpl();
+            if (success)
+            {
+                m_hasBeenBuild = true;
+            }
+            return m_hasBeenBuild;
+        }
+
+        void onBind()
+        {
+            static_cast<T&>(*this).onBindImpl();
+        }
+
+    protected: 
+        bool m_isDirty = false;
+
     private:
+        DescriptorSetType m_type;
+
         BindingsLayout m_bindingsLayout;
 
-        bool m_isDirty = false;
+        bool m_hasBeenBuild = false;
+
+        std::vector<BindingValueVariant> m_bindingValues;
+
+        bool isValidBindingDeclaration(uint32_t count)
+        {
+            if (count < 1)
+            {
+                RHI_LOG_ERROR(std::format(L"Descriptor set {}: invalid declaration count", this->getNameW()), T::Api);
+                return false;
+            }
+
+            return true;
+        } 
     };
 
 } // namespace TiRHI
