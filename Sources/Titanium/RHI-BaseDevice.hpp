@@ -63,6 +63,11 @@ namespace TiRHI
             return reinterpret_cast<T&>(*this);
         }
 
+        uint64_t getCompletedFrame() const
+        {
+            return m_completedFrame;
+        }
+
         struct SubmitPresentDesc
         {
             TCommandList* commandList;
@@ -113,6 +118,8 @@ namespace TiRHI
         std::vector<AdapterFeatures> m_featuresEnable;
 
         Adapter m_adapter;
+
+        uint64_t m_completedFrame = static_cast<uint64_t>(0);
 
         void onBuild(const std::span<const Adapter>& adapters, std::optional<size_t> index = {})
         {

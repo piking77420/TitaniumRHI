@@ -402,6 +402,7 @@ namespace TiRHI::DirectX12
         }
 
         m_deferredDeletionQueue.collect(completedValue);
+        m_completedFrame = static_cast<uint64_t>(completedValue); // not sure cast is require
     }
 
     bool Device::isSupportingCompute() const
@@ -470,9 +471,9 @@ namespace TiRHI::DirectX12
         desc.pDevice = m_device.Get();
         desc.pAdapter = adapter1.Get();
         // Keep allocator heaps zero-initialized; render/depth resources may be partially cleared.
-        desc.Flags = static_cast<D3D12MA::ALLOCATOR_FLAGS>(
-            static_cast<int>(D3D12MA_RECOMMENDED_ALLOCATOR_FLAGS) &
-            ~static_cast<int>(D3D12MA::ALLOCATOR_FLAG_DEFAULT_POOLS_NOT_ZEROED));
+        desc.Flags =
+            static_cast<D3D12MA::ALLOCATOR_FLAGS>(static_cast<int>(D3D12MA_RECOMMENDED_ALLOCATOR_FLAGS) &
+                                                  ~static_cast<int>(D3D12MA::ALLOCATOR_FLAG_DEFAULT_POOLS_NOT_ZEROED));
 
         return SUCCEEDED(D3D12MA::CreateAllocator(&desc, m_allocator.ReleaseAndGetAddressOf()));
     }

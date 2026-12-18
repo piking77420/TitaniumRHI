@@ -143,6 +143,7 @@ namespace TiRHI::Vulkan
             static constexpr uint64_t frameTickOptimal = 16.6666f * 1e6f;
             m_device->waitSemaphores(wait, frameTickOptimal);
         }
+        m_completedFrame = completed;
     }
 
     void Device::submitPresent(std::span<const SubmitPresentDesc> submitPresentDesc)
