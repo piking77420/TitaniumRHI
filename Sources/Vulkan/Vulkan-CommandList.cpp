@@ -422,7 +422,7 @@ namespace TiRHI::Vulkan
         if (!onBindBuffer()) [[unlikely]]
             return;
 
-        getcurrentFrameCmb().bindVertexBuffers(bindingIndex, buffer.getVkBufferFrame(), offset);
+        getcurrentFrameCmb().bindVertexBuffers(bindingIndex, buffer.getVkBufferFrame(), buffer.getFrameOffset() + offset);
         trackResource(buffer);
     }
 
@@ -436,7 +436,7 @@ namespace TiRHI::Vulkan
             return;
         }
 
-        getcurrentFrameCmb().bindIndexBuffer(buffer.getVkBufferFrame(), static_cast<vk::DeviceSize>(offset),
+        getcurrentFrameCmb().bindIndexBuffer(buffer.getVkBufferFrame(), buffer.getFrameOffset() + offset,
                                              Vulkan::Private::toVulkan(format));
         trackResource(buffer);
     }
@@ -455,7 +455,7 @@ namespace TiRHI::Vulkan
             return;
 
         getDevice().getVolkTable().vkCmdDrawIndirect(getcurrentFrameCmb(), buffer.getVkBufferFrame(),
-                                                     static_cast<vk::DeviceSize>(offset), drawCount,
+                                                     buffer.getFrameOffset() + offset, drawCount,
                                                      sizeof(DrawIndirectCommand));
         trackResource(buffer);
     }
@@ -474,7 +474,7 @@ namespace TiRHI::Vulkan
             return;
 
         getDevice().getVolkTable().vkCmdDrawIndexedIndirect(getcurrentFrameCmb(), buffer.getVkBufferFrame(),
-                                                            static_cast<vk::DeviceSize>(offset), drawCount,
+                                                            buffer.getFrameOffset() + offset, drawCount,
                                                             sizeof(DrawIndexedIndirectCommand));
         trackResource(buffer);
     }
@@ -622,8 +622,11 @@ namespace TiRHI::Vulkan
         if (data.empty())
             return;
 
-        assert(offset <= buffer.getSize());
-        assert(data.size_bytes() <= buffer.getSize() - offset);
+        if (offset > buffer.getSize() || data.size_bytes() > buffer.getSize() - offset)
+        {
+            RHI_LOG_ERROR(L"Upload exceeds the logical buffer size", Api);
+            return;
+        }
 
         Vulkan::Private::StagingBuffer stagingBuffer(getDevice(), data.size_bytes(),
                                                      std::string(buffer.getName()) + " Staging buffer");
@@ -641,7 +644,7 @@ namespace TiRHI::Vulkan
 
         vk::BufferCopy region{};
         region.srcOffset = static_cast<vk::DeviceSize>(0);
-        region.dstOffset = static_cast<vk::DeviceSize>(offset);
+        region.dstOffset = buffer.getFrameOffset() + offset;
         region.size = data.size_bytes();
 
         getcurrentFrameCmb().copyBuffer(stagingBuffer.getBuffer(), buffer.getVkBufferFrame(), region);

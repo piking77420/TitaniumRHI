@@ -170,138 +170,80 @@ namespace TiRHI::DirectX12::Private
         static_assert(static_cast<size_t>(ShaderStageFlags::Callable) == 1u << 13);
 
         RangeBuilder rangesBuilder;
-        SpaceDescriptor spaceDescriptor;
-        RootParameterTable& rootParameterTable = spaceDescriptor.rootParameterTable;
-        BindingsSetTableOffset& bindingsSetTableOffset = spaceDescriptor.bindingsSetTableOffset;
+        std::vector<DescriptorSetMapping> sets;
+        uint32_t pushConstantParameterIndex = 0;
         std::vector<D3D12_ROOT_PARAMETER1> parameters;
 
-        // D3D12 has a 64-DWORD root signature limit. Each descriptor table root parameter costs one DWORD.
+        for (const auto& entry : DescriptorSetLayoutEntries)
         {
-            size_t rangeCounterIndex = 0;
-            for (const auto& entry : DescriptorSetLayoutEntries)
+            if (entry.setIndex >= sets.size())
+                sets.resize(static_cast<size_t>(entry.setIndex) + 1);
+
+            auto& set = sets[entry.setIndex];
+            set.layoutHash = entry.layout.cachedHash;
+            set.bindings.resize(entry.layout.bindings.size());
+
+            for (const auto& binding : entry.layout.bindings)
             {
-                size_t descriptorSetLocalBindingIndex = 0;
-                for (const auto& binding : entry.layout.bindings)
-                {
-                    std::visit(
-                        [&](auto&& value)
+                std::visit(
+                    [&](const auto& value)
+                    {
+                        using T = std::remove_cvref_t<decltype(value)>;
+                        if (!value.count)
+                            return;
+
+                        forEachShaderStage(value.shaderStageFlag, [&](ShaderStageFlags stage, uint32_t index)
                         {
-                            using T = std::remove_cvref_t<decltype(value)>;
-
-                            auto getKey = [&](D3D12_DESCRIPTOR_RANGE_TYPE type) -> DescriptorRangeKey
+                            set.bindings[value.bindingIndex][index] = static_cast<uint32_t>(parameters.size());
+                            auto addTable = [&](D3D12_DESCRIPTOR_RANGE_TYPE type)
                             {
-                                DescriptorRangeKey descriptorRangeKey;
-                                descriptorRangeKey.type = type;
-                                descriptorRangeKey.count = value.count;
-                                descriptorRangeKey.bindingIndex = value.bindingIndex;
-                                descriptorRangeKey.setIndex = entry.setIndex;
-                                descriptorRangeKey.flags = D3D12_DESCRIPTOR_RANGE_FLAG_NONE;
-                                descriptorRangeKey.offset = 0;
-
-                                return descriptorRangeKey;
+                                const auto range = rangesBuilder.getOrCreateRangeIndex(
+                                    {type, value.count, value.bindingIndex, entry.setIndex,
+                                     D3D12_DESCRIPTOR_RANGE_FLAG_NONE, 0});
+                                rangesBuilder.addReference(static_cast<uint32_t>(parameters.size()), range);
+                                parameters.emplace_back().ShaderVisibility = Private::toDirectX12(stage);
                             };
 
-                            auto emplaceOffsetAndCountParameterTable =
-                                [&](uint32_t shaderTableIndex, size_t count, uint32_t bindingIndex)
+                            if constexpr (std::is_same_v<T, DescriptorSet::SampledTexture>)
                             {
-                                auto& shaderStageBindingsOffset = bindingsSetTableOffset[shaderTableIndex];
-
-                                // in the rhi binding are made like vulkan which means
-                                // there cannot have a duplicate binding index within an set
-                                shaderStageBindingsOffset.resize(
-                                    std::max(static_cast<size_t>(bindingIndex) + 1, shaderStageBindingsOffset.size()));
-
-                                auto& offsetAndCount = shaderStageBindingsOffset[bindingIndex];
-
-                                offsetAndCount.offset = rootParameterTable[shaderTableIndex].size();
-                                offsetAndCount.count = count;
-
-                                rootParameterTable[shaderTableIndex].resize(offsetAndCount.offset + count);
-                            };
-
-                            auto pushRootParameter = [&](uint32_t shaderTableIndex, uint32_t rangeIndex,
-                                                         uint32_t offsetFromEnd, D3D12_SHADER_VISIBILITY visibility)
-                            {
-                                const uint32_t parameterIndex = static_cast<uint32_t>(parameters.size());
-
-                                RootParameterMapping& mapping =
-                                    rootParameterTable[shaderTableIndex]
-                                                      [rootParameterTable[shaderTableIndex].size() - offsetFromEnd];
-
-                                mapping.rootParameterIndex = parameterIndex;
-
-                                auto& parameter = parameters.emplace_back();
-                                parameter.ShaderVisibility = visibility;
-
-                                rangesBuilder.addReference(parameterIndex, rangeIndex);
-                            };
-
-                            if constexpr (std::is_same_v<T, DirectX12::DescriptorSet::SampledTexture>)
-                            {
-                                // for texture and sampler
-                                constexpr uint32_t count = 2;
-
-                                const uint32_t textureRangeIndex = rangesBuilder.getOrCreateRangeIndex(
-                                    getKey(D3D12_DESCRIPTOR_RANGE_TYPE::D3D12_DESCRIPTOR_RANGE_TYPE_SRV));
-
-                                const uint32_t samplerRangeIndex = rangesBuilder.getOrCreateRangeIndex(
-                                    getKey(D3D12_DESCRIPTOR_RANGE_TYPE::D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER));
-
-                                forEachShaderStage(
-                                    value.shaderStageFlag,
-                                    [&](TiRHI::ShaderStageFlags flagBit, uint32_t index) -> void
-                                    {
-                                        const D3D12_SHADER_VISIBILITY visibility = Private::toDirectX12(flagBit);
-
-                                        emplaceOffsetAndCountParameterTable(index, count, value.bindingIndex);
-                                        // SRV: second-to-last mapping
-                                        pushRootParameter(index, textureRangeIndex, 2u, visibility);
-
-                                        // Sampler: last mapping
-                                        pushRootParameter(index, samplerRangeIndex, 1u, visibility);
-                                    });
-                            }
-                            else if constexpr (std::is_same_v<T, DirectX12::DescriptorSet::ConstantBuffer> ||
-                                               std::is_same_v<T, DirectX12::DescriptorSet::ReadOnlyBuffer> ||
-                                               std::is_same_v<T, DirectX12::DescriptorSet::UnorderedAccessBuffer> ||
-                                               std::is_same_v<T, DirectX12::DescriptorSet::UnorderedAccessTexture>)
-                            {
-                                constexpr uint32_t count = 1;
-                                const uint32_t rangeIndex =
-                                    rangesBuilder.getOrCreateRangeIndex(getKey(DX12DescriptorType<T>::NativeType));
-
-                                forEachShaderStage(
-                                    value.shaderStageFlag,
-                                    [&](TiRHI::ShaderStageFlags flagBit, uint32_t index) -> void
-                                    {
-                                        emplaceOffsetAndCountParameterTable(index, count, value.bindingIndex);
-
-                                        pushRootParameter(index, rangeIndex, 1, Private::toDirectX12(flagBit));
-                                    });
+                                addTable(D3D12_DESCRIPTOR_RANGE_TYPE_SRV);
+                                addTable(D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER);
                             }
                             else
                             {
-                                static_assert(sizeof(T) == 0, "Unsupported binding type");
+                                addTable(DX12DescriptorType<T>::NativeType);
                             }
-                        },
-                        binding);
-                }
+                        });
+                    },
+                    binding);
             }
         }
 
         rangesBuilder.resolve(parameters);
 
-        // Add root paremet type 32 at the end
+        // Each descriptor table costs one DWORD. The RHI reports push constant sizes in bytes.
+        const UINT constantCount = pushConstant ? pushConstant->size / sizeof(uint32_t) : 0;
+        if (pushConstant && (!constantCount || pushConstant->size % sizeof(uint32_t) != 0))
+        {
+            RHI_LOG_ERROR(L"Push constants must contain a nonzero multiple of four bytes", RhiApi::DirectX12);
+            return nullptr;
+        }
+        if (parameters.size() + constantCount > D3D12_MAX_ROOT_COST)
+        {
+            RHI_LOG_ERROR(std::format(L"Root signature exceeds {} DWORDs ({} tables, {} constants)",
+                                      D3D12_MAX_ROOT_COST, parameters.size(), constantCount),
+                          RhiApi::DirectX12);
+            return nullptr;
+        }
+
         if (pushConstant)
         {
-            assert(pushConstant->size % sizeof(uint32_t) == 0);
-
-            spaceDescriptor.pushConstantParameterIndex = static_cast<uint32_t>(parameters.size());
+            pushConstantParameterIndex = static_cast<uint32_t>(parameters.size());
             auto& pushConstantParameter = parameters.emplace_back();
             pushConstantParameter.ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
             pushConstantParameter.Constants.ShaderRegister = static_cast<UINT>(PushConstantRegister); // b0
             pushConstantParameter.Constants.RegisterSpace = static_cast<UINT>(PushConstantSpace);
-            pushConstantParameter.Constants.Num32BitValues = pushConstant->size; // 16 * 4 = 64 bytes
+            pushConstantParameter.Constants.Num32BitValues = constantCount;
             pushConstantParameter.ShaderVisibility = std::popcount(static_cast<uint32_t>(pushConstant->flag)) >= 2
                                                          ? D3D12_SHADER_VISIBILITY_ALL
                                                          : Private::toDirectX12(pushConstant->flag);
@@ -349,7 +291,8 @@ namespace TiRHI::DirectX12::Private
         auto rootLayout = std::make_unique<D3D12DescriptorRootSignatureLayout>();
         D3D12DescriptorRootSignatureLayout* result = rootLayout.get();
         result->rootSignature = rootSignature;
-        result->spaceDescriptor = std::move(spaceDescriptor);
+        result->sets = std::move(sets);
+        result->pushConstantParameterIndex = pushConstantParameterIndex;
 
         m_rootSignatureMap.emplace(std::move(key), std::move(rootLayout));
 

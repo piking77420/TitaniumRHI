@@ -188,12 +188,15 @@ namespace TiRHI::Vulkan
 
                                             const vk::DeviceSize bufferSize = buffer->getSize();
 
-                                            const vk::DeviceSize frameOffset =
-                                                buffer->getUpdateMode() == BufferUpdateMode::Dynamic
-                                                    ? frameIndex * bufferSize
-                                                    : 0;
-
-                                            const vk::DeviceSize offset = frameOffset + bufferRange.offset;
+                                            if (bufferRange.offset >= bufferSize ||
+                                                (bufferRange.range != WholeSize &&
+                                                 (!bufferRange.range || bufferRange.range > bufferSize - bufferRange.offset)))
+                                            {
+                                                RHI_LOG_ERROR(L"Descriptor range exceeds the logical buffer size", RhiApi::Vulkan);
+                                                continue;
+                                            }
+                                            const vk::DeviceSize offset =
+                                                buffer->getFrameOffset(frameIndex) + bufferRange.offset;
                                             const vk::DeviceSize range = bufferRange.range == WholeSize
                                                                              ? bufferSize - bufferRange.offset
                                                                              : bufferRange.range;

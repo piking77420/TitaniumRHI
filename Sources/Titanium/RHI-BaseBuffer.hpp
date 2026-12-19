@@ -44,15 +44,54 @@ namespace TiRHI
             return m_usage;
         }
 
-        _Derived& setUpdateMode(BufferUpdateMode updateMode)
+        // Element size for native structured views (e.g. D3D12 SRVs).
+        _Derived& setStructureStride(uint32_t stride)
         {
-            m_updateMode = updateMode;
+            m_structureStride = stride;
             return static_cast<T&>(*this);
         }
 
-        BufferUpdateMode getUpdateMode() const
+        uint32_t getStructureStride() const
         {
-            return m_updateMode;
+            return m_structureStride;
+        }
+
+        _Derived& setMemory(BufferMemory memory)
+        {
+            m_memory = memory;
+            return static_cast<T&>(*this);
+        }
+
+        BufferMemory getMemory() const
+        {
+            return m_memory;
+        }
+
+        _Derived& setFrameMode(BufferFrameMode mode)
+        {
+            m_frameMode = mode;
+            return static_cast<T&>(*this);
+        }
+
+        BufferFrameMode getFrameMode() const
+        {
+            return m_frameMode;
+        }
+
+        // getSize() and all caller offsets refer to one logical slot, excluding padding.
+        uint64_t getFrameOffset(size_t slot) const
+        {
+            return m_frameMode == BufferFrameMode::PerFrame ? slot * m_frameStride : 0;
+        }
+
+        uint64_t getFrameOffset() const
+        {
+            return getFrameOffset(this->getRHI().getCurrentFrameSlot());
+        }
+
+        uint64_t getAllocationSize() const
+        {
+            return m_frameStride * getSlotCount();
         }
 
         bool build(_Device& device)
@@ -95,7 +134,8 @@ namespace TiRHI
 
             ~ScopedDynamicUpdate()
             {
-                buffer.endDynamicUpdate();
+                if (data)
+                    buffer.endDynamicUpdate();
                 data = nullptr;
             }
 
@@ -128,7 +168,29 @@ namespace TiRHI
 
         BufferUsage m_usage{BufferUsage::None};
 
-        BufferUpdateMode m_updateMode;
+        BufferMemory m_memory = BufferMemory::DeviceLocal;
+
+        BufferFrameMode m_frameMode = BufferFrameMode::Single;
+
+        // Byte distance between each buffer slot
+        uint64_t m_frameStride = 0;
+
+        uint32_t m_structureStride = 0;
+
+        size_t getSlotCount() const
+        {
+            return m_frameMode == BufferFrameMode::PerFrame ? this->getRHI().getFrameInFlight() : 1;
+        }
+
+        bool initFrameLayout(uint64_t alignment)
+        {
+            const size_t count = getSlotCount();
+            if (!count || !m_size || !alignment)
+                return false;
+
+            m_frameStride = alignUp(m_size, alignment);
+            return m_frameStride >= m_size && m_frameStride <= std::numeric_limits<uint64_t>::max() / count;
+        }
 
         ResourceState m_state = ResourceState::Undefined;
     };

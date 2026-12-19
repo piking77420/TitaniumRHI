@@ -34,23 +34,37 @@ namespace TiRHI::Vulkan
         if (getSize() == 0 || getUsage() == BufferUsage::None)
             return false;
 
-        const bool isDynamic = getUpdateMode() == BufferUpdateMode::Dynamic;
+        const bool hostVisible = getMemory() == BufferMemory::HostVisible;
+        uint64_t alignment = 1;
+        if (getFrameMode() == BufferFrameMode::PerFrame)
+        {
+            const auto limits = getDevice().getNativePhysicalDevice().getProperties().limits;
+            alignment = 4; // Index, indirect and copy offsets.
+            if (hostVisible)
+                alignment = std::max(alignment, limits.nonCoherentAtomSize);
+            if ((getUsage() & BufferUsage::Constant) != BufferUsage::None)
+                alignment = std::max(alignment, limits.minUniformBufferOffsetAlignment);
+            if ((getUsage() & (BufferUsage::Structured | BufferUsage::Raw | BufferUsage::UnorderedAccess)) !=
+                BufferUsage::None)
+                alignment = std::max(alignment, limits.minStorageBufferOffsetAlignment);
+        }
+        if (!initFrameLayout(alignment))
+            return false;
 
         VmaAllocator& allocator = Device::Private::getAllocator(getDevice());
         VkBufferCreateInfo bufferInfo{};
         bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
-        bufferInfo.size = isDynamic ? getSize() * getRHI().getFrameInFlight() : getSize();
+        bufferInfo.size = getAllocationSize();
         bufferInfo.usage = static_cast<VkBufferUsageFlags>(Private::toVulkan(getUsage()));
         bufferInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
         VmaAllocationCreateInfo allocInfo{};
-        allocInfo.usage = isDynamic
-                              ? VmaMemoryUsage::VMA_MEMORY_USAGE_AUTO_PREFER_HOST
-                              : VmaMemoryUsage::VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
-        allocInfo.flags =
-            isDynamic ? VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT
-                      : VmaAllocationCreateFlags{};
-        //allocInfo.flags = isDynamic ? 
+        allocInfo.usage = hostVisible ? VMA_MEMORY_USAGE_AUTO_PREFER_HOST : VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
+        if (hostVisible)
+            allocInfo.flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT;
+        else
+            allocInfo.requiredFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+
         const vk::Result vkResult = static_cast<vk::Result>(
             vmaCreateBuffer(allocator, &bufferInfo, &allocInfo, reinterpret_cast<VkBuffer*>(&m_allocatedBuffer.buffer),
                             &m_allocatedBuffer.allocation, &m_allocatedBuffer.allocationInfo));
@@ -64,56 +78,27 @@ namespace TiRHI::Vulkan
         nameInfo.pObjectName = getName().data();
 
         getDevice().getNativeDevice().setDebugUtilsObjectNameEXT(nameInfo);
-    
 
         return true;
     }
 
     std::byte* Buffer::beginDynamicUpdate()
     {
-        if (getSize() == 0)
+        if (getMemory() != BufferMemory::HostVisible || !isValid())
             return nullptr;
 
-        if (getUpdateMode() != BufferUpdateMode::Dynamic)
-        {
-            RHI_LOG_ERROR(
-                std::format(L"Buffer {}, to dynamic update an buffer the buffer should use BufferUpdateMode Dynamic",
-                            getNameW()),
-                Api);
-
-            return nullptr;
-        }
-
-        Vulkan::Private::AllocatedBuffer* allocatedBuffer = getAllocatedBufferFrame();
-        if (!allocatedBuffer)
-            return nullptr;
-
-        VmaAllocator& allocator = Device::Private::getAllocator(getDevice());
-
-        void* mapped = nullptr;
-
-        const vk::Result result =
-            static_cast<vk::Result>(vmaMapMemory(allocator, allocatedBuffer->allocation, &mapped));
-
-        return !VulkanCheckErrorStatus(result)
-                   ? (static_cast<std::byte*>(mapped) + getSize() * getRHI().getCurrentFrameSlot())
-                   : nullptr;
+        auto* mapped = static_cast<std::byte*>(m_allocatedBuffer.allocationInfo.pMappedData);
+        return mapped ? mapped + getFrameOffset() : nullptr;
     }
 
     void Buffer::endDynamicUpdate()
     {
-        if (getSize() == 0)
+        if (getMemory() != BufferMemory::HostVisible || !isValid())
             return;
 
-        Vulkan::Private::AllocatedBuffer* allocatedBuffer = getAllocatedBufferFrame();
-        if (!allocatedBuffer)
-            return;
-
-        VmaAllocator& allocator = Device::Private::getAllocator(getDevice());
-
-        vmaFlushAllocation(allocator, allocatedBuffer->allocation, 0, m_size);
-
-        vmaUnmapMemory(allocator, allocatedBuffer->allocation);
+        const auto result = vmaFlushAllocation(Device::Private::getAllocator(getDevice()), m_allocatedBuffer.allocation,
+                                               getFrameOffset(), getSize());
+        VulkanCheckErrorStatus(static_cast<vk::Result>(result));
     }
 
     uint64_t Buffer::getLastFrameUsed() const noexcept
@@ -134,14 +119,14 @@ namespace TiRHI::Vulkan
 
         if (m_allocatedBuffer.allocation)
         {
-            defferdDeferredDeletionQueue.retire(
-                m_allocatedBuffer.getLastFrameUsed(),
-                [allocator = Device::Private::getAllocator(getDevice()),
-                 allocatedBuffer = std::move(m_allocatedBuffer)]()
-                {
-                    vmaDestroyBuffer(allocator, static_cast<VkBuffer>(allocatedBuffer.buffer),
-                                     allocatedBuffer.allocation);
-                });
+            defferdDeferredDeletionQueue.retire(m_allocatedBuffer.getLastFrameUsed(),
+                                                [allocator = Device::Private::getAllocator(getDevice()),
+                                                 allocatedBuffer = std::move(m_allocatedBuffer)]()
+                                                {
+                                                    vmaDestroyBuffer(allocator,
+                                                                     static_cast<VkBuffer>(allocatedBuffer.buffer),
+                                                                     allocatedBuffer.allocation);
+                                                });
         }
     }
 

@@ -295,6 +295,9 @@ namespace TiRHI
             }
 
             std::copy(valueType.begin(), valueType.end(), values.begin() + elementOffset);
+            if constexpr (requires(T& set) { set.onWriteImpl(binding, values); })
+                static_cast<T&>(*this).onWriteImpl(binding, values);
+
             m_isDirty = true;
 
             return static_cast<T&>(*this);

@@ -468,6 +468,10 @@ namespace TiRHI::DirectX12
 
     void CommandList::transitionResource(Buffer& buffer, ResourceState state)
     {
+        // Upload heaps stay in GENERIC_READ for the lifetime of the resource.
+        if (buffer.getMemory() == BufferMemory::HostVisible)
+            return;
+
         const ResourceState current = buffer.getState();
         const D3D12_RESOURCE_STATES stateBefore = Private::toDirectX12(current);
         const D3D12_RESOURCE_STATES stateAfter = Private::toDirectX12(state);
@@ -532,8 +536,7 @@ namespace TiRHI::DirectX12
         trackResource(computePipeline);
     }
 
-    void CommandList::bindDescriptorSet(const DescriptorSet& descriptorSet,
-                                        [[maybe_unsed]] uint32_t set) // Fix multiple set
+    void CommandList::bindDescriptorSet(const DescriptorSet& descriptorSet, uint32_t set)
     {
         if (!BaseCommandList::onBindDescriptorSet(descriptorSet))
             return;
@@ -549,10 +552,13 @@ namespace TiRHI::DirectX12
         if (bindingsLayout.bindings.empty())
             return;
 
-        // Preserves your existing lookup.
-        // If spaceDescriptor stores multiple sets, select `set` here.
-        const auto& spaceDescriptor = root->spaceDescriptor;
-        (void)set;
+        if (set >= root->sets.size() || root->sets[set].layoutHash != bindingsLayout.cachedHash ||
+            root->sets[set].bindings.size() != bindingsLayout.bindings.size())
+        {
+            RHI_LOG_ERROR(std::format(L"Descriptor set {} does not match the bound root signature", set), Api);
+            return;
+        }
+        const auto& mapping = root->sets[set];
 
         auto bindTable = [&](uint32_t rootParameterIndex, D3D12_GPU_DESCRIPTOR_HANDLE gpuHandle)
         {
@@ -574,14 +580,24 @@ namespace TiRHI::DirectX12
                 {
                     using T = std::remove_cvref_t<decltype(value)>;
 
+                    if (!value.count)
+                        return;
+                    const auto& stageIndices = mapping.bindings[value.bindingIndex];
+                    const auto& stored = descriptorSet.getBindingValueVariant()[value.bindingIndex];
+                    const auto* bindingData = std::get_if<DescriptorSet::BindingStorage<T>>(&stored);
+                    if (!bindingData || bindingData->values.empty())
+                        return;
+
+                    const auto& entry = bindingData->values.front();
                     if constexpr (std::is_same_v<T, DescriptorSet::SampledTexture>)
                     {
-                        if (!value.texture || !value.sampler)
+                        const auto& [texture, sampler] = entry;
+                        if (!texture || !sampler)
                             return;
 
-                        const auto handleTexture = Texture::Private::getShaderRenderViewHandle(*value.texture);
+                        const auto handleTexture = Texture::Private::getShaderRenderViewHandle(*texture);
 
-                        const auto handleSampler = value.sampler->getShaderViewHandle();
+                        const auto handleSampler = sampler->getShaderViewHandle();
 
                         if (!handleTexture || !handleSampler || handleTexture->gpuHandle.ptr == 0 ||
                             handleSampler->gpuHandle.ptr == 0)
@@ -592,33 +608,22 @@ namespace TiRHI::DirectX12
                         forEachShaderStage(value.shaderStageFlag,
                                            [&](ShaderStageFlags, uint32_t index)
                                            {
-                                               const auto& offsetAndCount =
-                                                   spaceDescriptor.bindingsSetTableOffset[index][value.bindingIndex];
-
-                                               assert(offsetAndCount.count == 2);
-
-                                               const auto& textureBinding =
-                                                   spaceDescriptor.rootParameterTable[index][offsetAndCount.offset];
-
-                                               const auto& samplerBinding =
-                                                   spaceDescriptor.rootParameterTable[index][offsetAndCount.offset + 1];
-
-                                               bindTable(textureBinding.rootParameterIndex, handleTexture->gpuHandle);
-
-                                               bindTable(samplerBinding.rootParameterIndex, handleSampler->gpuHandle);
+                                               bindTable(stageIndices[index], handleTexture->gpuHandle);
+                                               bindTable(stageIndices[index] + 1, handleSampler->gpuHandle);
                                            });
 
-                        trackResource(*value.texture);
-                        trackResource(*value.sampler);
+                        trackResource(*texture);
+                        trackResource(*sampler);
                     }
                     else if constexpr (std::is_same_v<T, DescriptorSet::UnorderedAccessTexture>)
                     {
-                        if (!value.texture)
+                        auto* texture = entry;
+                        if (!texture)
                             return;
 
                         const std::optional<TiRHI::DirectX12::Private::DescriptorHandle> handleTexture =
-                            isComputePipeline ? Texture::Private::getUnorderedAccessView(*value.texture)
-                                              : Texture::Private::getShaderRenderViewHandle(*value.texture);
+                            isComputePipeline ? Texture::Private::getUnorderedAccessView(*texture)
+                                              : Texture::Private::getShaderRenderViewHandle(*texture);
 
                         if (!handleTexture || handleTexture->gpuHandle.ptr == 0)
                         {
@@ -628,38 +633,16 @@ namespace TiRHI::DirectX12
                         forEachShaderStage(value.shaderStageFlag,
                                            [&](ShaderStageFlags, uint32_t index)
                                            {
-                                               const auto& offsetAndCount =
-                                                   spaceDescriptor.bindingsSetTableOffset[index][value.bindingIndex];
-
-                                               assert(offsetAndCount.count == 1);
-
-                                               const auto& textureBinding =
-                                                   spaceDescriptor.rootParameterTable[index][offsetAndCount.offset];
-
-                                               bindTable(textureBinding.rootParameterIndex, handleTexture->gpuHandle);
+                                               bindTable(stageIndices[index], handleTexture->gpuHandle);
                                            });
 
-                        trackResource(*value.texture);
+                        trackResource(*texture);
                     }
                     else if constexpr (std::is_same_v<T, DescriptorSet::ConstantBuffer> ||
                                        std::is_same_v<T, DescriptorSet::ReadOnlyBuffer> ||
                                        std::is_same_v<T, DescriptorSet::UnorderedAccessBuffer>)
                     {
-                        if (!value.buffer)
-                            return;
-
-                        // ConstantBuffer requires a CBV.
-                        // UnorderedAccessBuffer requires a UAV.
-                        const TiRHI::DirectX12::Private::DescriptorHandle* handleBuffer = nullptr;
-                        if constexpr (std::is_same_v<T, DescriptorSet::UnorderedAccessBuffer>)
-                        {
-                            handleBuffer = value.buffer->getUAVHandleFrame();
-                        }
-                        else
-                        {
-                            handleBuffer = value.buffer->getSRVHandleFrame();
-                        }
-
+                        const auto handleBuffer = descriptorSet.getBufferView(value.bindingIndex);
                         if (!handleBuffer || handleBuffer->gpuHandle.ptr == 0)
                         {
                             return;
@@ -668,18 +651,11 @@ namespace TiRHI::DirectX12
                         forEachShaderStage(value.shaderStageFlag,
                                            [&](ShaderStageFlags, uint32_t index)
                                            {
-                                               const auto& offsetAndCount =
-                                                   spaceDescriptor.bindingsSetTableOffset[index][value.bindingIndex];
-
-                                               assert(offsetAndCount.count == 1);
-
-                                               const auto& bufferBinding =
-                                                   spaceDescriptor.rootParameterTable[index][offsetAndCount.offset];
-
-                                               bindTable(bufferBinding.rootParameterIndex, handleBuffer->gpuHandle);
+                                               bindTable(stageIndices[index], handleBuffer->gpuHandle);
                                            });
 
-                        trackResource(*value.buffer);
+                        for (const auto& descriptor : bindingData->values)
+                            trackResource(*descriptor.buffer);
                     }
                     else
                     {
@@ -713,8 +689,8 @@ namespace TiRHI::DirectX12
         }
 
         D3D12_VERTEX_BUFFER_VIEW view{};
-        view.BufferLocation = buffer.getNativeBufferFrame()->GetGPUVirtualAddress() + offset;
-        view.SizeInBytes = buffer.getSize();
+        view.BufferLocation = buffer.getNativeBufferFrame()->GetGPUVirtualAddress() + buffer.getFrameOffset() + offset;
+        view.SizeInBytes = static_cast<UINT>(buffer.getSize() - offset);
         view.StrideInBytes = stridesPerBinding[bindingIndex];
         m_commandList->IASetVertexBuffers(bindingIndex, 1, &view);
         trackResource(buffer);
@@ -731,8 +707,8 @@ namespace TiRHI::DirectX12
         }
 
         D3D12_INDEX_BUFFER_VIEW view{};
-        view.BufferLocation = buffer.getNativeBufferFrame()->GetGPUVirtualAddress() + offset;
-        view.SizeInBytes = buffer.getSize();
+        view.BufferLocation = buffer.getNativeBufferFrame()->GetGPUVirtualAddress() + buffer.getFrameOffset() + offset;
+        view.SizeInBytes = static_cast<UINT>(buffer.getSize() - offset);
         view.Format = DirectX12::Private::toDirectX12(format);
 
         m_commandList->IASetIndexBuffer(&view);
@@ -751,7 +727,9 @@ namespace TiRHI::DirectX12
             return;
         if (drawCount == 0)
             return;
-        m_commandList->ExecuteIndirect(signature, drawCount, buffer.getNativeBufferFrame(), 0ull, nullptr, 0ull);
+        m_commandList->ExecuteIndirect(signature, drawCount, buffer.getNativeBufferFrame(),
+                                       buffer.getFrameOffset() + offset, nullptr, 0ull);
+        trackResource(buffer);
     }
 
     void CommandList::drawIndexed(uint32_t indexCount, uint32_t instanceCount, uint32_t firstIndex,
@@ -768,7 +746,9 @@ namespace TiRHI::DirectX12
             return;
         if (drawCount == 0)
             return;
-        m_commandList->ExecuteIndirect(signature, drawCount, buffer.getNativeBufferFrame(), 0ull, nullptr, 0ull);
+        m_commandList->ExecuteIndirect(signature, drawCount, buffer.getNativeBufferFrame(),
+                                       buffer.getFrameOffset() + offset, nullptr, 0ull);
+        trackResource(buffer);
     }
 
     void CommandList::dispatchImpl(uint32_t x, uint32_t y, uint32_t z)
@@ -815,10 +795,17 @@ namespace TiRHI::DirectX12
 
         if (pipelineInfo.ptrLayour && pipelineInfo.pushConstant)
         {
-            // TODO use it above
-            assert(size % 4 == 0);
-            const UINT rootParameterIndex = pipelineInfo.ptrLayour->spaceDescriptor.pushConstantParameterIndex;
-            m_commandList->SetGraphicsRoot32BitConstants(PushConstantRegister, static_cast<UINT>(size / 4), data, 0);
+            if (size % sizeof(uint32_t) != 0 || size > pipelineInfo.pushConstant->size)
+            {
+                RHI_LOG_ERROR(L"Invalid push constant write size", Api);
+                return;
+            }
+            const UINT rootParameterIndex = pipelineInfo.ptrLayour->pushConstantParameterIndex;
+            const UINT count = static_cast<UINT>(size / sizeof(uint32_t));
+            if (std::holds_alternative<ComputePipeline*>(m_recordState.pipeline))
+                m_commandList->SetComputeRoot32BitConstants(rootParameterIndex, count, data, 0);
+            else
+                m_commandList->SetGraphicsRoot32BitConstants(rootParameterIndex, count, data, 0);
         }
     }
 
@@ -918,9 +905,12 @@ namespace TiRHI::DirectX12
 
         const uint64_t size = data.size_bytes();
 
-        assert(size > 0);
-        assert(offset <= dst->GetDesc().Width);
-        assert(size <= dst->GetDesc().Width - offset);
+        if (buffer.getMemory() == BufferMemory::HostVisible || offset > buffer.getSize() ||
+            size > buffer.getSize() - offset)
+        {
+            RHI_LOG_ERROR(L"Invalid buffer upload destination or range", Api);
+            return;
+        }
 
         DirectX12::Private::StagingBuffer stagingBuffer(getDevice(), size, m_lastSubmissionValue);
 
@@ -932,7 +922,7 @@ namespace TiRHI::DirectX12
             std::memcpy(ptr, data.data(), size);
             stagingBuffer.unmapData();
         }
-        m_commandList->CopyBufferRegion(dst, offset, stagingBuffer.getBuffer(), 0, size);
+        m_commandList->CopyBufferRegion(dst, buffer.getFrameOffset() + offset, stagingBuffer.getBuffer(), 0, size);
         trackResource(std::move(stagingBuffer));
         trackResource(buffer);
     }

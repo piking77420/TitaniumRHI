@@ -7,35 +7,19 @@
 
 namespace TiRHI::DirectX12::Private
 {
-    struct RootParameterMapping
+    struct DescriptorSetMapping
     {
-        uint32_t rootParameterIndex;
-    };
-
-    struct OffsetAndCount
-    {
-        uint32_t offset;
-        uint32_t count; // count because for exemple TextureSampler are combined
-    };
-
-    using RootParameterTable = std::array<std::vector<RootParameterMapping>, static_cast<size_t>(ShaderStage::Count)>;
-    using BindingsSetTableOffset = std::array<std::vector<OffsetAndCount>, static_cast<size_t>(ShaderStage::Count)>;
-
-    struct SpaceDescriptor
-    {
-        // map rhiBinding to set
-        RootParameterTable rootParameterTable;
-        // offset for each set in each table of rootParameterTable
-        // Store
-        BindingsSetTableOffset bindingsSetTableOffset;
-
-        uint32_t pushConstantParameterIndex = 0;
+        uint32_t layoutHash = 0;
+        // Each binding has one root table per visible stage. A sampler follows its texture.
+        using StageIndices = std::array<uint32_t, static_cast<size_t>(ShaderStage::Count)>;
+        std::vector<StageIndices> bindings;
     };
 
     struct D3D12DescriptorRootSignatureLayout
     {
         MComPtr<ID3D12RootSignature> rootSignature;
-        SpaceDescriptor spaceDescriptor;
+        std::vector<DescriptorSetMapping> sets;
+        uint32_t pushConstantParameterIndex = 0;
     };
 
     class DescriptorManager
