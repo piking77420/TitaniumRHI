@@ -48,20 +48,6 @@ namespace TiRHI
             auto operator<=>(const SampledTexture&) const = default;
         };
 
-        struct ConstantBuffer : public BaseBinding
-        {
-            using ValueType = std::vector<_Buffer*>;
-
-            auto operator<=>(const ConstantBuffer&) const = default;
-        };
-
-        struct ReadOnlyBuffer : public BaseBinding
-        {
-            using ValueType = std::vector<_Buffer*>;
-
-            auto operator<=>(const ReadOnlyBuffer&) const = default;
-        };
-
         struct UnorderedAccessTexture : public BaseBinding
         {
             using ValueType = std::vector<_Texture*>;
@@ -69,15 +55,35 @@ namespace TiRHI
             auto operator<=>(const UnorderedAccessTexture&) const = default;
         };
 
-        struct UnorderedAccessBuffer : public BaseBinding
+        struct BufferBinding : public BaseBinding
         {
-            using ValueType = std::vector<_Buffer*>;
+            struct BufferDescriptor
+            {
+                _Buffer* buffer = nullptr;
+                BufferRange range{};
+            };
+            using ValueType = std::vector<BufferDescriptor>;
 
+            auto operator<=>(const BufferBinding&) const = default;
+        };
+
+        struct ConstantBuffer : public BufferBinding
+        {
+            auto operator<=>(const ConstantBuffer&) const = default;
+        };
+
+        struct ReadOnlyBuffer : public BufferBinding
+        {
+            auto operator<=>(const ReadOnlyBuffer&) const = default;
+        };
+
+        struct UnorderedAccessBuffer : public BufferBinding
+        {
             auto operator<=>(const UnorderedAccessBuffer&) const = default;
         };
 
         using Binding =
-            std::variant<SampledTexture, ConstantBuffer, ReadOnlyBuffer, UnorderedAccessTexture, UnorderedAccessBuffer>;
+            std::variant<SampledTexture, UnorderedAccessTexture, ConstantBuffer, ReadOnlyBuffer, UnorderedAccessBuffer>;
 
         struct BindingsLayout
         {
@@ -240,7 +246,6 @@ namespace TiRHI
             return static_cast<T&>(*this);
         };
 
-
         template<typename V>
         T& write(uint32_t bindingIndex, typename V::ValueType&& valueType, uint32_t elementOffset = 0)
         {
@@ -250,15 +255,14 @@ namespace TiRHI
                                           this->getNameW(), bindingIndex),
                               T::Api);
 
-                 return static_cast<T&>(*this);
+                return static_cast<T&>(*this);
             }
 
             const auto& bindingVariant = m_bindingsLayout.bindings.at(bindingIndex);
 
             if (!std::holds_alternative<V>(bindingVariant))
             {
-                RHI_LOG_ERROR(std::format(L"Descriptor set {} : invalid binding type to write",
-                                          this->getNameW()),
+                RHI_LOG_ERROR(std::format(L"Descriptor set {} : invalid binding type to write", this->getNameW()),
                               T::Api);
                 return static_cast<T&>(*this);
             }
@@ -348,7 +352,7 @@ namespace TiRHI
             static_cast<T&>(*this).onBindImpl();
         }
 
-    protected: 
+    protected:
         bool m_isDirty = false;
 
     private:
@@ -369,7 +373,7 @@ namespace TiRHI
             }
 
             return true;
-        } 
+        }
     };
 
 } // namespace TiRHI

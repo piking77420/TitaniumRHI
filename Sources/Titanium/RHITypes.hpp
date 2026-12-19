@@ -853,6 +853,14 @@ namespace TiRHI
 
     using LogCallBackSignature = void (*)(const std::wstring&, RhiApi, RhiMessageSeverity);
 
+    static constexpr uint64_t WholeSize = std::numeric_limits<uint64_t>::max();
+
+    struct BufferRange
+    {
+        uint64_t offset = 0;
+        uint64_t range = WholeSize;
+    };
+
     // Indexed draw
     struct DrawIndexedIndirectCommand
     {

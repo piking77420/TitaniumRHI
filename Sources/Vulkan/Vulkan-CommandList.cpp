@@ -410,7 +410,7 @@ namespace TiRHI::Vulkan
                                      ComputePipeline::Private::getPipelineLayout(*pipeline), set, vkDescriporSet, {});
                              }},
                    m_recordState.pipeline);
-       
+
         trackResource(descriptorSet);
     }
 
@@ -736,6 +736,7 @@ namespace TiRHI::Vulkan
 
     void CommandList::trackResource(DescriptorSet& descriptorSet)
     {
+
         for (auto& binding : descriptorSet.getBindingValueVariant())
         {
             std::visit(
@@ -762,13 +763,20 @@ namespace TiRHI::Vulkan
                                     m_trackedResources.emplace_back(sampler);
                             }
                         }
-                        else if constexpr (std::is_same_v<ResourceType, Texture*> ||
-                                           std::is_same_v<ResourceType, Buffer*>)
+                        else if constexpr (std::is_same_v<ResourceType, Texture*>)
                         {
                             for (auto* resource : value.values)
                             {
                                 if (resource)
                                     m_trackedResources.emplace_back(resource);
+                            }
+                        }
+                        else if constexpr (std::is_same_v<ResourceType, DescriptorSet::BufferBinding::BufferDescriptor>)
+                        {
+                            for (const auto& bufferDescriptor : value.values)
+                            {
+                                if (bufferDescriptor.buffer)
+                                    m_trackedResources.emplace_back(bufferDescriptor.buffer);
                             }
                         }
                         else

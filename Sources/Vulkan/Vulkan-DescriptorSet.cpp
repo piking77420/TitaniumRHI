@@ -72,9 +72,8 @@ namespace TiRHI::Vulkan
         std::vector<vk::DescriptorBufferInfo> vkDescriptorBufferInfo;
         vkDescriptorBufferInfo.reserve(writeCount);
 
-        auto appendImageWrite = [&](const DescriptorSet::BaseBinding& binding, size_t frameIndex,
-                                    uint32_t arrayElement, vk::DescriptorType descriptorType,
-                                    const vk::DescriptorImageInfo& imageInfo)
+        auto appendImageWrite = [&](const DescriptorSet::BaseBinding& binding, size_t frameIndex, uint32_t arrayElement,
+                                    vk::DescriptorType descriptorType, const vk::DescriptorImageInfo& imageInfo)
         {
             vkDescriptorImageInfos.emplace_back(imageInfo);
             auto& descriptorWrite = writes.emplace_back(makeWrite(binding, frameIndex, arrayElement));
@@ -107,7 +106,7 @@ namespace TiRHI::Vulkan
                         }
 
                         const auto& bindingValueVariant = bindingsValueVariant[binding.bindingIndex];
-                       
+
                         std::visit(
                             [&](const auto& storedValue)
                             {
@@ -119,7 +118,7 @@ namespace TiRHI::Vulkan
                                 else if constexpr (std::is_same_v<BindingType, DescriptorSet::SampledTexture>)
                                 {
                                     if constexpr (std::is_same_v<typename StoredType::ValueType,
-                                                                  typename BindingType::ValueType>)
+                                                                 typename BindingType::ValueType>)
                                     {
                                         const size_t count =
                                             std::min(storedValue.values.size(), static_cast<size_t>(binding.count));
@@ -142,7 +141,7 @@ namespace TiRHI::Vulkan
                                 else if constexpr (std::is_same_v<BindingType, DescriptorSet::UnorderedAccessTexture>)
                                 {
                                     if constexpr (std::is_same_v<typename StoredType::ValueType,
-                                                                  typename BindingType::ValueType>)
+                                                                 typename BindingType::ValueType>)
                                     {
                                         const size_t count =
                                             std::min(storedValue.values.size(), static_cast<size_t>(binding.count));
@@ -166,31 +165,38 @@ namespace TiRHI::Vulkan
                                                    std::is_same_v<BindingType, DescriptorSet::UnorderedAccessBuffer>)
                                 {
                                     if constexpr (std::is_same_v<typename StoredType::ValueType,
-                                                                  typename BindingType::ValueType>)
+                                                                 typename BindingType::ValueType>)
                                     {
                                         const size_t count =
                                             std::min(storedValue.values.size(), static_cast<size_t>(binding.count));
                                         for (size_t element = 0; element < count; ++element)
                                         {
-                                            const Buffer* buffer = storedValue.values[element];
+                                            const Buffer* buffer = storedValue.values[element].buffer;
                                             if (!buffer)
                                                 continue;
 
                                             const auto& allocatedBuffer = buffer->getAllocatedBuffer();
                                             if (!allocatedBuffer)
                                             {
-                                                RHI_LOG_ERROR(
-                                                    std::format(L"Descriptor buffer {} is not allocated",
-                                                                buffer->getNameW()),
-                                                    RhiApi::Vulkan);
+                                                RHI_LOG_ERROR(std::format(L"Descriptor buffer {} is not allocated",
+                                                                          buffer->getNameW()),
+                                                              RhiApi::Vulkan);
                                                 continue;
                                             }
 
-                                            const vk::DeviceSize range = static_cast<vk::DeviceSize>(buffer->getSize());
-                                            const vk::DeviceSize offset =
+                                            const BufferRange& bufferRange = storedValue.values[element].range;
+
+                                            const vk::DeviceSize bufferSize = buffer->getSize();
+
+                                            const vk::DeviceSize frameOffset =
                                                 buffer->getUpdateMode() == BufferUpdateMode::Dynamic
-                                                    ? static_cast<vk::DeviceSize>(frameIndex) * range
+                                                    ? frameIndex * bufferSize
                                                     : 0;
+
+                                            const vk::DeviceSize offset = frameOffset + bufferRange.offset;
+                                            const vk::DeviceSize range = bufferRange.range == WholeSize
+                                                                             ? bufferSize - bufferRange.offset
+                                                                             : bufferRange.range;
 
                                             vk::DescriptorBufferInfo bufferInfo{};
                                             bufferInfo.setBuffer(allocatedBuffer.buffer)
@@ -235,7 +241,7 @@ namespace TiRHI::Vulkan
 
     bool DescriptorSet::buildImpl()
     {
-       
+
         return true;
     }
 
@@ -283,9 +289,9 @@ namespace TiRHI::Vulkan
             // expensive copy of layout for each vkdescriptor
             // may use an better hash map
             // -> cached value hash unique or use imutable map addrss
-            defferedDeleteQueue.retire(maxFrame,
-                [descriptorM = &descriporManager, layout = getBindingsLayout(), handle = std::move(m_handle)]() mutable
-                { descriptorM->release(layout, handle); });
+            defferedDeleteQueue.retire(maxFrame, [descriptorM = &descriporManager, layout = getBindingsLayout(),
+                                                  handle = std::move(m_handle)]() mutable
+                                       { descriptorM->release(layout, handle); });
 
             m_handle = {};
         }
