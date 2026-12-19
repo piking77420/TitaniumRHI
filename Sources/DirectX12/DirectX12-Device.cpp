@@ -383,7 +383,7 @@ namespace TiRHI::DirectX12
         const size_t currentFrame = getRHI().getCurrentFrame();
 
         const UINT64 currFenceValue = m_synchronization.frameFenceValue[currentFrame];
-        const UINT64 completedValue = m_synchronization.frameFence->GetCompletedValue();
+        UINT64 completedValue = m_synchronization.frameFence->GetCompletedValue();
         // If the next frame is not ready to be rendered yet, wait until it is ready.
         if (completedValue < currFenceValue)
         {
@@ -400,9 +400,10 @@ namespace TiRHI::DirectX12
             // wait
             WaitForSingleObjectEx(m_synchronization.frameFenceEvent, INFINITE, FALSE);
         }
-
+        completedValue = m_synchronization.frameFence->GetCompletedValue(); // update if we waited
         m_deferredDeletionQueue.collect(completedValue);
-        m_completedFrame = static_cast<uint64_t>(completedValue); // not sure cast is require
+        m_completedFrame = static_cast<uint64_t>(completedValue);
+        m_recordedFrame = m_synchronization.nextFrameFenceValue + 1;
     }
 
     bool Device::isSupportingCompute() const
