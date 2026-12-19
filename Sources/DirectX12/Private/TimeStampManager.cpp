@@ -84,7 +84,7 @@ namespace TiRHI::DirectX12::Private
 
     void TimeStampManager::beginFrameImpl()
     {
-        const size_t currentFrame = getRHI().getCurrentFrame();
+        const size_t currentFrame = getRHI().getCurrentFrameSlot();
         auto& recorded = getRecordedTimeStampContext();
         auto& collected = m_collectedTimeStamps[currentFrame];
         collected.clear();
@@ -148,7 +148,7 @@ namespace TiRHI::DirectX12::Private
         if (!index)
             return;
 
-        cmdList->EndQuery(m_frameContext[getRHI().getCurrentFrame()].queryHeaps.Get(), D3D12_QUERY_TYPE_TIMESTAMP,
+        cmdList->EndQuery(m_frameContext[getRHI().getCurrentFrameSlot()].queryHeaps.Get(), D3D12_QUERY_TYPE_TIMESTAMP,
                           static_cast<UINT>(*index));
     }
 
@@ -165,7 +165,7 @@ namespace TiRHI::DirectX12::Private
             return;
         }
 
-        cmdList->EndQuery(m_frameContext[getRHI().getCurrentFrame()].queryHeaps.Get(), D3D12_QUERY_TYPE_TIMESTAMP,
+        cmdList->EndQuery(m_frameContext[getRHI().getCurrentFrameSlot()].queryHeaps.Get(), D3D12_QUERY_TYPE_TIMESTAMP,
                           static_cast<UINT>(*index));
     }
 
@@ -185,7 +185,7 @@ namespace TiRHI::DirectX12::Private
         if (!cmdList)
             return;
 
-        auto& context = m_frameContext[getRHI().getCurrentFrame()];
+        auto& context = m_frameContext[getRHI().getCurrentFrameSlot()];
         const UINT queryCount = static_cast<UINT>(recorded.queryCount - recorded.resolvedQueryCount);
         const UINT64 destinationOffset = sizeof(uint64_t) * recorded.resolvedQueryCount;
         const UINT firstQuery = static_cast<UINT>(recorded.resolvedQueryCount);

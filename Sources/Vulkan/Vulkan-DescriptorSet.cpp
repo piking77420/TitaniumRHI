@@ -310,7 +310,7 @@ namespace TiRHI::Vulkan
         if (m_handle.descriptorCount == 0)
             return {};
 
-        return m_handle.descriptorSets[getRHI().getCurrentFrame()].descriptorSet;
+        return m_handle.descriptorSets[getRHI().getCurrentFrameSlot()].descriptorSet;
     }
 
     std::uint64_t DescriptorSet::getLastFrameUsed(uint32_t frameIndex) const noexcept

@@ -106,7 +106,7 @@ namespace TiRHI::DirectX12
             return nullptr;
         }
 
-        const size_t frameOffset = static_cast<size_t>(getSize()) * getRHI().getCurrentFrame();
+        const size_t frameOffset = static_cast<size_t>(getSize()) * getRHI().getCurrentFrameSlot();
         return static_cast<std::byte*>(mapped) + frameOffset;
     }
 
@@ -130,7 +130,7 @@ namespace TiRHI::DirectX12
     const TiRHI::DirectX12::Private::DescriptorHandle* Buffer::getSRVHandleFrame() const
     {
         const size_t index =
-            getUpdateMode() == BufferUpdateMode::Dynamic ? getRHI().getCurrentFrame() : 0;
+            getUpdateMode() == BufferUpdateMode::Dynamic ? getRHI().getCurrentFrameSlot() : 0;
 
         if (index >= m_srvHandle.size())
             return nullptr;
@@ -143,7 +143,7 @@ namespace TiRHI::DirectX12
     const TiRHI::DirectX12::Private::DescriptorHandle* Buffer::getUAVHandleFrame() const
     {
         const size_t index =
-            getUpdateMode() == BufferUpdateMode::Dynamic ? getRHI().getCurrentFrame() : 0;
+            getUpdateMode() == BufferUpdateMode::Dynamic ? getRHI().getCurrentFrameSlot() : 0;
 
         if (index >= m_uavHandle.size())
             return nullptr;

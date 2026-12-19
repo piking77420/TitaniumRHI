@@ -652,7 +652,7 @@ namespace TiRHI::Vulkan
 
     vk::CommandBuffer CommandList::getcurrentFrameCmb() const
     {
-        return m_commandBuffer[getRHI().getCurrentFrame()].get();
+        return m_commandBuffer[getRHI().getCurrentFrameSlot()].get();
     }
 
     void CommandList::markResourceFrame(uint64_t submisionValue)
@@ -688,7 +688,7 @@ namespace TiRHI::Vulkan
         }
 
         m_trackedResources.clear();
-        m_lastSubmitedFrames[getRHI().getCurrentFrame()] = submisionValue;
+        m_lastSubmitedFrames[getRHI().getCurrentFrameSlot()] = submisionValue;
     }
 
     void CommandList::trackResource(Texture& texture)
@@ -780,7 +780,7 @@ namespace TiRHI::Vulkan
                 binding);
         }
         m_trackedResources.emplace_back(std::in_place_type<std::pair<DescriptorSet*, uint32_t>>, &descriptorSet,
-                                        getRHI().getCurrentFrame());
+                                        getRHI().getCurrentFrameSlot());
     }
 
     void CommandList::trackResource(Private::StagingBuffer&& stagingBuffer)

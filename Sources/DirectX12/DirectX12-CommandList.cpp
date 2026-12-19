@@ -89,7 +89,7 @@ namespace TiRHI::DirectX12
         if (!onBeginRecord())
             return false;
 
-        const size_t currentFrame = getRHI().getCurrentFrame();
+        const size_t currentFrame = getRHI().getCurrentFrameSlot();
 
         const HRESULT hrAllocator = m_allocators[currentFrame]->Reset();
 

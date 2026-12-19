@@ -96,7 +96,7 @@ namespace TiRHI::Vulkan
             static_cast<vk::Result>(vmaMapMemory(allocator, allocatedBuffer->allocation, &mapped));
 
         return !VulkanCheckErrorStatus(result)
-                   ? (static_cast<std::byte*>(mapped) + getSize() * getRHI().getCurrentFrame())
+                   ? (static_cast<std::byte*>(mapped) + getSize() * getRHI().getCurrentFrameSlot())
                    : nullptr;
     }
 

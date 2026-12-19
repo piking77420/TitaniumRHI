@@ -45,7 +45,7 @@ namespace TiRHI
             return std::span<const Adapter>(m_adapters);
         }
 
-        size_t getCurrentFrame() const;
+        size_t getCurrentFrameSlot() const;
 
         void nextFrame();
 
@@ -69,7 +69,7 @@ namespace TiRHI
 
         std::vector<Adapter> m_adapters;
 
-        size_t m_currentFrame = 0;
+        size_t m_currentFrameSlot = 0;
 
         bool m_useDebugLabel = false;
 
@@ -90,15 +90,15 @@ namespace TiRHI
     }
 
     template<typename Derived>
-    inline size_t BaseRHI<Derived>::getCurrentFrame() const
+    inline size_t BaseRHI<Derived>::getCurrentFrameSlot() const
     {
-        return m_currentFrame;
+        return m_currentFrameSlot;
     }
 
     template<typename Derived>
     inline void BaseRHI<Derived>::nextFrame()
     {
-        m_currentFrame = (m_currentFrame + 1) % m_framesInFlight;
+        m_currentFrameSlot = (m_currentFrameSlot + 1) % m_framesInFlight;
     }
 
 }

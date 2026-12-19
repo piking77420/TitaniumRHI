@@ -24,7 +24,7 @@ namespace TiRHI::Metal
 
     void Device::beginFrame()
     {
-        const size_t currentFrame = getRHI().getCurrentFrame();
+        const size_t currentFrame = getRHI().getCurrentFrameSlot();
         auto& commandLists = m_frame[currentFrame].pendingCommandList;
         waits(commandLists);
         commandLists.clear();
@@ -68,7 +68,7 @@ namespace TiRHI::Metal
 
     void Device::submitPresent(std::span<const SubmitPresentDesc> submitPresentDesc)
     {
-        const size_t currentFrame = getRHI().getCurrentFrame();
+        const size_t currentFrame = getRHI().getCurrentFrameSlot();
         auto& commandLists = m_frames[currentFrame].pendingCommandList;
 
         commandLists.clear();

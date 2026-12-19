@@ -380,7 +380,7 @@ namespace TiRHI::DirectX12
 
     void Device::beginFrame()
     {
-        const size_t currentFrame = getRHI().getCurrentFrame();
+        const size_t currentFrame = getRHI().getCurrentFrameSlot();
 
         const UINT64 currFenceValue = m_synchronization.frameFenceValue[currentFrame];
         UINT64 completedValue = m_synchronization.frameFence->GetCompletedValue();
@@ -439,7 +439,7 @@ namespace TiRHI::DirectX12
                           RhiApi::DirectX12);
         }
 
-        m_synchronization.frameFenceValue[getRHI().getCurrentFrame()] = fenceValue;
+        m_synchronization.frameFenceValue[getRHI().getCurrentFrameSlot()] = fenceValue;
 
         // Present
         for (auto& submitPresentDesc : submitPresentDesc)

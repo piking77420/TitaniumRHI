@@ -130,7 +130,7 @@ namespace TiRHI::Vulkan
         // TODO for each queue query the submission value an take the min
         // the min since dont want to destroy resource that use by and pending working queue
 
-        const uint64_t submissionValue = m_timeLine.nextSubmissionValueFrames[getRHI().getCurrentFrame()];
+        const uint64_t submissionValue = m_timeLine.nextSubmissionValueFrames[getRHI().getCurrentFrameSlot()];
         uint64_t completed = m_device->getSemaphoreCounterValue(m_timeLine.timeLineSemaphore.get());
         m_deferredDeletionQueue.collect(completed);
 
@@ -224,7 +224,7 @@ namespace TiRHI::Vulkan
             if (submitPresentDesc.commandList)
                 submitPresentDesc.commandList->markResourceFrame(submissionValue);
         }
-        m_timeLine.nextSubmissionValueFrames[getRHI().getCurrentFrame()] = submissionValue;
+        m_timeLine.nextSubmissionValueFrames[getRHI().getCurrentFrameSlot()] = submissionValue;
 
         if (!swapChains.empty())
         {
