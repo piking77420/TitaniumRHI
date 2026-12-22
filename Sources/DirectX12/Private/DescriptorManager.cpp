@@ -164,29 +164,42 @@ namespace TiRHI::DirectX12::Private
     {
     }
 
-    bool DescriptorManager::build(MComPtr<ID3D12Device> device)
+    bool DescriptorManager::build(const Device& device)
     {
-        m_device = device.Get();
+        m_device = device.getNativeDevice().Get();
         if (!m_device)
             return false;
+
+        m_heapIndexingFlags = D3D12_ROOT_SIGNATURE_FLAG_NONE;
+        if (device.isUsing(AdapterFeatures::BindlessSet))
+        {
+            m_heapIndexingFlags = D3D12_ROOT_SIGNATURE_FLAG_CBV_SRV_UAV_HEAP_DIRECTLY_INDEXED |
+                                  D3D12_ROOT_SIGNATURE_FLAG_SAMPLER_HEAP_DIRECTLY_INDEXED;
+        }
 
         D3D12_ROOT_SIGNATURE_DESC rootDesc{};
         rootDesc.NumParameters = 0;
         rootDesc.pParameters = nullptr;
         rootDesc.NumStaticSamplers = 0;
         rootDesc.pStaticSamplers = nullptr;
-        rootDesc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
+        rootDesc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT | m_heapIndexingFlags;
 
         MComPtr<ID3DBlob> signatureBlob;
         MComPtr<ID3DBlob> errorBlob;
 
         HRESULT hr = D3D12SerializeRootSignature(&rootDesc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
+        if (FAILED(hr))
+        {
+            RHI_LOG_ERROR(L"Failed to serialize empty root signature", RhiApi::DirectX12);
+            return false;
+        }
 
         hr = m_device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
                                            IID_PPV_ARGS(&m_emptyDescriptorRootSignatureLayout.rootSignature));
         if (FAILED(hr))
         {
             RHI_LOG_ERROR(L"Failed to create empty root signature", RhiApi::DirectX12);
+            return false;
         }
 
         return true;
@@ -293,6 +306,7 @@ namespace TiRHI::DirectX12::Private
         desc.pParameters = parameters.data();
         desc.Flags = keyView.allowInputAssembler ? D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT
                                                  : D3D12_ROOT_SIGNATURE_FLAG_NONE;
+        desc.Flags |= m_heapIndexingFlags;
 
         D3D12_VERSIONED_ROOT_SIGNATURE_DESC versionedDesc{};
         versionedDesc.Version = D3D_ROOT_SIGNATURE_VERSION_1_1;

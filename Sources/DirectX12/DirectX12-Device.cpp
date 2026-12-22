@@ -134,6 +134,8 @@ namespace TiRHI::DirectX12
 
             const bool success = createDevice(nativeAdapter[m_adapterIndex]);
             m_adapter = adapters[m_adapterIndex];
+            if (!m_adapter.supportFeatures<AdapterFeatures::BindlessSet>())
+                std::erase(m_featuresEnable, AdapterFeatures::BindlessSet);
             onCreateDeviceSuccess(adapters[m_adapterIndex], success);
             return success && initMemoryAllocator(adapter) &&
                    m_cpuImageAllocator.setDescriptorHeapType(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV)
@@ -152,7 +154,7 @@ namespace TiRHI::DirectX12
                    m_descriptorAllocatorCbvSrvUav
                        .setDescriptorHeapType(D3D12_DESCRIPTOR_HEAP_TYPE::D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV)
                        .build(*this) &&
-                   m_descritproManager.build(m_device) && m_mipGenerator.build(*m_device.Get()) && initDrawIndirect();
+                   m_descritproManager.build(*this) && m_mipGenerator.build(*m_device.Get()) && initDrawIndirect();
         }
         RHI_LOG_FATAL(L"Factory was null in device creating", RhiApi::DirectX12);
 

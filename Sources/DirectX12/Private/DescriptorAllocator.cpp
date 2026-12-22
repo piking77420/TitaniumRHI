@@ -9,12 +9,14 @@ namespace TiRHI::DirectX12::Private
     // for now it is hardocoded
     // TODO be able to bind multiple heaps
     [[nodiscard]]
-    constexpr uint32_t getDescriptorCapacity(D3D12_DESCRIPTOR_HEAP_TYPE type)
+    constexpr uint32_t getDescriptorCapacity(D3D12_DESCRIPTOR_HEAP_TYPE type, bool shaderVisible)
     {
         switch (type)
         {
         case D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV:
-            return 65'536;
+            // All D3D12 resource binding tiers support 1,000,000 shader-visible CBV/SRV/UAV descriptors.
+            // https://learn.microsoft.com/en-us/windows/win32/direct3d12/hardware-support
+            return shaderVisible ? 1'000'000 : 65'536;
 
         case D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER:
             return 2'048;
@@ -38,7 +40,7 @@ namespace TiRHI::DirectX12::Private
         Microsoft::WRL::ComPtr<ID3D12Device> nativeDevice = device.getNativeDevice();
         m_descriptorSize = nativeDevice->GetDescriptorHandleIncrementSize(m_descriptorHeapType);
 
-        m_capacity = getDescriptorCapacity(m_descriptorHeapType);
+        m_capacity = getDescriptorCapacity(m_descriptorHeapType, shaderVisible);
         if (m_capacity == 0)
             return false;
 

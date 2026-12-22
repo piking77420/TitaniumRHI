@@ -30,7 +30,7 @@ namespace TiRHI::DirectX12::Private
         DescriptorManager();
         ~DescriptorManager() = default;
 
-        bool build(MComPtr<ID3D12Device> device);
+        bool build(const Device& device);
 
         template<typename Resource>
         std::optional<DescriptorHandle> createTable(Device& device, const std::vector<Resource*>& resources);
@@ -150,6 +150,8 @@ namespace TiRHI::DirectX12::Private
         };
 
         ID3D12Device* m_device{nullptr};
+
+        D3D12_ROOT_SIGNATURE_FLAGS m_heapIndexingFlags = D3D12_ROOT_SIGNATURE_FLAG_NONE;
 
         std::unordered_map<RootSignatureLayoutKey, RootSignatureLayoutPtr, BindingsLayoutsHash, BindingsLayoutsEqual>
             m_rootSignatureMap;
