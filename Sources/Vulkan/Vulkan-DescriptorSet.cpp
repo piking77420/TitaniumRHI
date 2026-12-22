@@ -32,9 +32,15 @@ namespace TiRHI::Vulkan
     };
 
     template<>
-    struct vkDescriptorType<DescriptorSet::SampledTexture>
+    struct vkDescriptorType<DescriptorSet::SampledImage>
     {
-        static constexpr vk::DescriptorType NativeType = vk::DescriptorType::eCombinedImageSampler;
+        static constexpr vk::DescriptorType NativeType = vk::DescriptorType::eSampledImage;
+    };
+
+    template<>
+    struct vkDescriptorType<DescriptorSet::SamplerBinding>
+    {
+        static constexpr vk::DescriptorType NativeType = vk::DescriptorType::eSampler;
     };
 
     template<>
@@ -72,9 +78,8 @@ namespace TiRHI::Vulkan
         std::vector<vk::DescriptorBufferInfo> vkDescriptorBufferInfo;
         vkDescriptorBufferInfo.reserve(writeCount);
 
-        auto appendImageWrite = [&](const DescriptorSet::BaseBinding& binding, size_t frameIndex,
-                                    uint32_t arrayElement, vk::DescriptorType descriptorType,
-                                    const vk::DescriptorImageInfo& imageInfo)
+        auto appendImageWrite = [&](const DescriptorSet::BaseBinding& binding, size_t frameIndex, uint32_t arrayElement,
+                                    vk::DescriptorType descriptorType, const vk::DescriptorImageInfo& imageInfo)
         {
             vkDescriptorImageInfos.emplace_back(imageInfo);
             auto& descriptorWrite = writes.emplace_back(makeWrite(binding, frameIndex, arrayElement));
@@ -107,7 +112,7 @@ namespace TiRHI::Vulkan
                         }
 
                         const auto& bindingValueVariant = bindingsValueVariant[binding.bindingIndex];
-                       
+
                         std::visit(
                             [&](const auto& storedValue)
                             {
@@ -116,46 +121,32 @@ namespace TiRHI::Vulkan
                                 {
                                     return;
                                 }
-                                else if constexpr (std::is_same_v<BindingType, DescriptorSet::SampledTexture>)
+                                else if constexpr (std::is_same_v<BindingType, DescriptorSet::SampledImage> ||
+                                                   std::is_same_v<BindingType, DescriptorSet::SamplerBinding> ||
+                                                   std::is_same_v<BindingType, DescriptorSet::UnorderedAccessTexture>)
                                 {
-                                    if constexpr (std::is_same_v<typename StoredType::ValueType,
-                                                                  typename BindingType::ValueType>)
+                                    if constexpr (std::is_same_v<StoredType, DescriptorSet::BindingStorage<BindingType>>)
                                     {
-                                        const size_t count =
-                                            std::min(storedValue.values.size(), static_cast<size_t>(binding.count));
-                                        for (size_t element = 0; element < count; ++element)
+                                        for (size_t element = 0; element < storedValue.values.size(); ++element)
                                         {
-                                            const auto& [texture, sampler] = storedValue.values[element];
-                                            if (!texture || !sampler)
+                                            auto* resource = storedValue.values[element];
+                                            if (!resource)
                                                 continue;
 
                                             vk::DescriptorImageInfo imageInfo{};
-                                            imageInfo.setSampler(Sampler::Private::getSampler(*sampler))
-                                                .setImageView(Texture::Private::getImageView(*texture))
-                                                .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
-
-                                            appendImageWrite(binding, frameIndex, static_cast<uint32_t>(element),
-                                                             vkDescriptorType<BindingType>::NativeType, imageInfo);
-                                        }
-                                    }
-                                }
-                                else if constexpr (std::is_same_v<BindingType, DescriptorSet::UnorderedAccessTexture>)
-                                {
-                                    if constexpr (std::is_same_v<typename StoredType::ValueType,
-                                                                  typename BindingType::ValueType>)
-                                    {
-                                        const size_t count =
-                                            std::min(storedValue.values.size(), static_cast<size_t>(binding.count));
-                                        for (size_t element = 0; element < count; ++element)
-                                        {
-                                            const Texture* texture = storedValue.values[element];
-                                            if (!texture)
-                                                continue;
-
-                                            vk::DescriptorImageInfo imageInfo{};
-                                            imageInfo.setImageView(Texture::Private::getImageView(*texture))
-                                                .setImageLayout(vk::ImageLayout::eGeneral);
-
+                                            if constexpr (std::is_same_v<BindingType, DescriptorSet::SamplerBinding>)
+                                            {
+                                                imageInfo.setSampler(Sampler::Private::getSampler(*resource));
+                                            }
+                                            else
+                                            {
+                                                constexpr auto imageLayout =
+                                                    std::is_same_v<BindingType, DescriptorSet::SampledImage>
+                                                        ? vk::ImageLayout::eShaderReadOnlyOptimal
+                                                        : vk::ImageLayout::eGeneral;
+                                                imageInfo.setImageView(Texture::Private::getImageView(*resource))
+                                                    .setImageLayout(imageLayout);
+                                            }
                                             appendImageWrite(binding, frameIndex, static_cast<uint32_t>(element),
                                                              vkDescriptorType<BindingType>::NativeType, imageInfo);
                                         }
@@ -166,31 +157,41 @@ namespace TiRHI::Vulkan
                                                    std::is_same_v<BindingType, DescriptorSet::UnorderedAccessBuffer>)
                                 {
                                     if constexpr (std::is_same_v<typename StoredType::ValueType,
-                                                                  typename BindingType::ValueType>)
+                                                                 typename BindingType::ValueType>)
                                     {
                                         const size_t count =
                                             std::min(storedValue.values.size(), static_cast<size_t>(binding.count));
                                         for (size_t element = 0; element < count; ++element)
                                         {
-                                            const Buffer* buffer = storedValue.values[element];
+                                            const Buffer* buffer = storedValue.values[element].buffer;
                                             if (!buffer)
                                                 continue;
 
                                             const auto& allocatedBuffer = buffer->getAllocatedBuffer();
                                             if (!allocatedBuffer)
                                             {
-                                                RHI_LOG_ERROR(
-                                                    std::format(L"Descriptor buffer {} is not allocated",
-                                                                buffer->getNameW()),
-                                                    RhiApi::Vulkan);
+                                                RHI_LOG_ERROR(std::format(L"Descriptor buffer {} is not allocated",
+                                                                          buffer->getNameW()),
+                                                              RhiApi::Vulkan);
                                                 continue;
                                             }
 
-                                            const vk::DeviceSize range = static_cast<vk::DeviceSize>(buffer->getSize());
+                                            const BufferRange& bufferRange = storedValue.values[element].range;
+
+                                            const vk::DeviceSize bufferSize = buffer->getSize();
+
+                                            if (bufferRange.offset >= bufferSize ||
+                                                (bufferRange.range != WholeSize &&
+                                                 (!bufferRange.range || bufferRange.range > bufferSize - bufferRange.offset)))
+                                            {
+                                                RHI_LOG_ERROR(L"Descriptor range exceeds the logical buffer size", RhiApi::Vulkan);
+                                                continue;
+                                            }
                                             const vk::DeviceSize offset =
-                                                buffer->getUpdateMode() == BufferUpdateMode::Dynamic
-                                                    ? static_cast<vk::DeviceSize>(frameIndex) * range
-                                                    : 0;
+                                                buffer->getFrameOffset(frameIndex) + bufferRange.offset;
+                                            const vk::DeviceSize range = bufferRange.range == WholeSize
+                                                                             ? bufferSize - bufferRange.offset
+                                                                             : bufferRange.range;
 
                                             vk::DescriptorBufferInfo bufferInfo{};
                                             bufferInfo.setBuffer(allocatedBuffer.buffer)
@@ -226,8 +227,8 @@ namespace TiRHI::Vulkan
         if (this == &other)
             return *this;
 
-        BaseDescriptorSet::operator=(std::move(other));
         reset();
+        BaseDescriptorSet::operator=(std::move(other));
         m_handle = std::exchange(other.m_handle, {});
 
         return *this;
@@ -235,7 +236,7 @@ namespace TiRHI::Vulkan
 
     bool DescriptorSet::buildImpl()
     {
-       
+
         return true;
     }
 
@@ -283,9 +284,9 @@ namespace TiRHI::Vulkan
             // expensive copy of layout for each vkdescriptor
             // may use an better hash map
             // -> cached value hash unique or use imutable map addrss
-            defferedDeleteQueue.retire(maxFrame,
-                [descriptorM = &descriporManager, layout = getBindingsLayout(), handle = std::move(m_handle)]() mutable
-                { descriptorM->release(layout, handle); });
+            defferedDeleteQueue.retire(maxFrame, [descriptorM = &descriporManager, layout = getBindingsLayout(),
+                                                  handle = std::move(m_handle)]() mutable
+                                       { descriptorM->release(layout, handle); });
 
             m_handle = {};
         }
@@ -310,7 +311,7 @@ namespace TiRHI::Vulkan
         if (m_handle.descriptorCount == 0)
             return {};
 
-        return m_handle.descriptorSets[getRHI().getCurrentFrame()].descriptorSet;
+        return m_handle.descriptorSets[getRHI().getCurrentFrameSlot()].descriptorSet;
     }
 
     std::uint64_t DescriptorSet::getLastFrameUsed(uint32_t frameIndex) const noexcept

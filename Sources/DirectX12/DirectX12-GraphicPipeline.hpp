@@ -45,12 +45,12 @@ namespace TiRHI::DirectX12
             }
         };
 
-        bool build();
-
         std::span<const uint32_t> getStridesPerBinding() const
         {
             return m_stridesPerBinding;
         }
+
+        bool buildImpl();
 
     private:
         friend Private;

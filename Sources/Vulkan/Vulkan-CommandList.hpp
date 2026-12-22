@@ -88,10 +88,16 @@ namespace TiRHI::Vulkan
 
         void drawIndirect(Buffer& buffer, uint64_t offset, uint32_t drawCount);
 
+        void drawIndirectCount(Buffer& buffer, uint64_t offset, Buffer& countBuffer, uint64_t countOffset,
+                               uint32_t maxDrawCount);
+
         void drawIndexed(uint32_t indexCount, uint32_t instanceCount, uint32_t firstIndex, int32_t vertexOffset,
                          uint32_t firstInstance);
 
         void drawIndexedIndirect(Buffer& buffer, uint64_t offset, uint32_t drawCount);
+
+        void drawIndexedIndirectCount(Buffer& buffer, uint64_t offset, Buffer& countBuffer, uint64_t countOffset,
+                                      uint32_t maxDrawCount);
 
         void dispatchImpl(uint32_t x, uint32_t y, uint32_t z);
 
@@ -111,8 +117,8 @@ namespace TiRHI::Vulkan
         std::vector<vk::UniqueCommandBuffer> m_commandBuffer;
 
         using TrackedResource =
-            std::variant<Texture*, Sampler*, Buffer*, RenderTargets*, GraphicPipeline*,
-                         ComputePipeline*, std::pair<DescriptorSet*, uint32_t>, Private::StagingBuffer>;
+            std::variant<Texture*, Sampler*, Buffer*, RenderTargets*, GraphicPipeline*, ComputePipeline*,
+                         std::pair<DescriptorSet*, uint32_t>, Private::StagingBuffer>;
         std::vector<TrackedResource> m_trackedResources;
 
         struct VulkanStorage

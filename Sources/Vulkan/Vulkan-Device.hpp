@@ -54,12 +54,12 @@ namespace TiRHI::Vulkan
                 return device.m_vmaAllocator.vmaAllocator;
             }
 
-            static TiRHI::Vulkan::Private::DescriporManager& getDescriptorManager(Device& device, DescriptorSetType type)
+            static TiRHI::Vulkan::Private::DescriporManager& getDescriptorManager(Device& device,
+                                                                                  DescriptorSetType type)
             {
-                return type == DescriptorSetType::Traditional ? device.m_descriporManager : device.m_bindlessDescriptorManager;
+                return type == DescriptorSetType::Traditional ? device.m_descriporManager
+                                                              : device.m_bindlessDescriptorManager;
             }
-
-            static uint64_t getNextSubmissionValue(const Device& device);
 
             static TiRHI::Private::DeferredDeletionQueue& getDeferredDeletionQueue(Device& device)
             {

@@ -33,7 +33,7 @@ namespace TiRHI::Vulkan
         return *this;
     }
 
-    bool ComputePipeline::build()
+    bool ComputePipeline::buildImpl()
     {
         const BinaryModule* computeBinary = nullptr;
         if (!getModule(&computeBinary, ShaderStage::Compute))
@@ -77,9 +77,9 @@ namespace TiRHI::Vulkan
         vk::PipelineLayoutCreateInfo layoutInfo{};
         layoutInfo.setSetLayouts(descriptorSetLayouts);
 
+        vk::PushConstantRange pushConstantRange{};
         if (const std::optional<PushConstant>& pushConstant = getPushConstant())
         {
-            vk::PushConstantRange pushConstantRange{};
             pushConstantRange.setStageFlags(Vulkan::Private::toVulkan(pushConstant->flag))
                 .setOffset(0)
                 .setSize(pushConstant->size);

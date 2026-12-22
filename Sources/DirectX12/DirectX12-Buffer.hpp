@@ -51,9 +51,7 @@ namespace TiRHI::DirectX12
 
         ID3D12Resource* getNativeBufferFrame();
 
-        const TiRHI::DirectX12::Private::DescriptorHandle* getSRVHandleFrame() const;
-
-        const TiRHI::DirectX12::Private::DescriptorHandle* getUAVHandleFrame() const;
+        bool createView(BufferUsage type, BufferRange range, size_t slot, D3D12_CPU_DESCRIPTOR_HANDLE destination);
 
         Buffer& setLastFrameUsed(uint64_t value);
 
@@ -65,15 +63,7 @@ namespace TiRHI::DirectX12
 
         AllocatedBuffer m_allocatedBuffer;
 
-        // TODO MAX FRAME IN FLIGHT
-        std::vector<std::optional<TiRHI::DirectX12::Private::DescriptorHandle>> m_srvHandle;
-
-        std::vector<std::optional<TiRHI::DirectX12::Private::DescriptorHandle>> m_uavHandle;
-
         void destroy();
-
-        bool createHandle();
-
     };
 } // namespace TiRHI::DirectX12
 

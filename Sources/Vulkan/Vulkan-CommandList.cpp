@@ -410,7 +410,7 @@ namespace TiRHI::Vulkan
                                      ComputePipeline::Private::getPipelineLayout(*pipeline), set, vkDescriporSet, {});
                              }},
                    m_recordState.pipeline);
-       
+
         trackResource(descriptorSet);
     }
 
@@ -422,7 +422,8 @@ namespace TiRHI::Vulkan
         if (!onBindBuffer()) [[unlikely]]
             return;
 
-        getcurrentFrameCmb().bindVertexBuffers(bindingIndex, buffer.getVkBufferFrame(), offset);
+        getcurrentFrameCmb().bindVertexBuffers(bindingIndex, buffer.getVkBufferFrame(),
+                                               buffer.getFrameOffset() + offset);
         trackResource(buffer);
     }
 
@@ -436,7 +437,7 @@ namespace TiRHI::Vulkan
             return;
         }
 
-        getcurrentFrameCmb().bindIndexBuffer(buffer.getVkBufferFrame(), static_cast<vk::DeviceSize>(offset),
+        getcurrentFrameCmb().bindIndexBuffer(buffer.getVkBufferFrame(), buffer.getFrameOffset() + offset,
                                              Vulkan::Private::toVulkan(format));
         trackResource(buffer);
     }
@@ -455,9 +456,25 @@ namespace TiRHI::Vulkan
             return;
 
         getDevice().getVolkTable().vkCmdDrawIndirect(getcurrentFrameCmb(), buffer.getVkBufferFrame(),
-                                                     static_cast<vk::DeviceSize>(offset), drawCount,
+                                                     buffer.getFrameOffset() + offset, drawCount,
                                                      sizeof(DrawIndirectCommand));
         trackResource(buffer);
+    }
+
+    void CommandList::drawIndirectCount(Buffer& buffer, uint64_t offset, Buffer& countBuffer, uint64_t countOffset,
+                                        uint32_t maxDrawCount)
+    {
+        assert((buffer.getUsage() & BufferUsage::Indirect) != BufferUsage::None);
+        assert((countBuffer.getUsage() & BufferUsage::Indirect) != BufferUsage::None);
+        if (!buffer || !countBuffer || maxDrawCount == 0) [[unlikely]]
+            return;
+
+        getDevice().getVolkTable().vkCmdDrawIndirectCount(
+            getcurrentFrameCmb(), buffer.getVkBufferFrame(), buffer.getFrameOffset() + offset,
+            countBuffer.getVkBufferFrame(), countBuffer.getFrameOffset() + countOffset, maxDrawCount,
+            sizeof(DrawIndirectCommand));
+        trackResource(buffer);
+        trackResource(countBuffer);
     }
 
     void CommandList::drawIndexed(uint32_t indexCount, uint32_t instanceCount, uint32_t firstIndex,
@@ -474,9 +491,25 @@ namespace TiRHI::Vulkan
             return;
 
         getDevice().getVolkTable().vkCmdDrawIndexedIndirect(getcurrentFrameCmb(), buffer.getVkBufferFrame(),
-                                                            static_cast<vk::DeviceSize>(offset), drawCount,
+                                                            buffer.getFrameOffset() + offset, drawCount,
                                                             sizeof(DrawIndexedIndirectCommand));
         trackResource(buffer);
+    }
+
+    void CommandList::drawIndexedIndirectCount(Buffer& buffer, uint64_t offset, Buffer& countBuffer,
+                                               uint64_t countOffset, uint32_t maxDrawCount)
+    {
+        assert((buffer.getUsage() & BufferUsage::Indirect) != BufferUsage::None);
+        assert((countBuffer.getUsage() & BufferUsage::Indirect) != BufferUsage::None);
+        if (!buffer || !countBuffer || maxDrawCount == 0) [[unlikely]]
+            return;
+
+        getDevice().getVolkTable().vkCmdDrawIndexedIndirectCount(
+            getcurrentFrameCmb(), buffer.getVkBufferFrame(), buffer.getFrameOffset() + offset,
+            countBuffer.getVkBufferFrame(), countBuffer.getFrameOffset() + countOffset, maxDrawCount,
+            sizeof(DrawIndexedIndirectCommand));
+        trackResource(buffer);
+        trackResource(countBuffer);
     }
 
     void CommandList::dispatchImpl(uint32_t x, uint32_t y, uint32_t z)
@@ -622,8 +655,11 @@ namespace TiRHI::Vulkan
         if (data.empty())
             return;
 
-        assert(offset <= buffer.getSize());
-        assert(data.size_bytes() <= buffer.getSize() - offset);
+        if (offset > buffer.getSize() || data.size_bytes() > buffer.getSize() - offset)
+        {
+            RHI_LOG_ERROR(L"Upload exceeds the logical buffer size", Api);
+            return;
+        }
 
         Vulkan::Private::StagingBuffer stagingBuffer(getDevice(), data.size_bytes(),
                                                      std::string(buffer.getName()) + " Staging buffer");
@@ -641,7 +677,7 @@ namespace TiRHI::Vulkan
 
         vk::BufferCopy region{};
         region.srcOffset = static_cast<vk::DeviceSize>(0);
-        region.dstOffset = static_cast<vk::DeviceSize>(offset);
+        region.dstOffset = buffer.getFrameOffset() + offset;
         region.size = data.size_bytes();
 
         getcurrentFrameCmb().copyBuffer(stagingBuffer.getBuffer(), buffer.getVkBufferFrame(), region);
@@ -652,7 +688,7 @@ namespace TiRHI::Vulkan
 
     vk::CommandBuffer CommandList::getcurrentFrameCmb() const
     {
-        return m_commandBuffer[getRHI().getCurrentFrame()].get();
+        return m_commandBuffer[getRHI().getCurrentFrameSlot()].get();
     }
 
     void CommandList::markResourceFrame(uint64_t submisionValue)
@@ -688,7 +724,7 @@ namespace TiRHI::Vulkan
         }
 
         m_trackedResources.clear();
-        m_lastSubmitedFrames[getRHI().getCurrentFrame()] = submisionValue;
+        m_lastSubmitedFrames[getRHI().getCurrentFrameSlot()] = submisionValue;
     }
 
     void CommandList::trackResource(Texture& texture)
@@ -736,6 +772,7 @@ namespace TiRHI::Vulkan
 
     void CommandList::trackResource(DescriptorSet& descriptorSet)
     {
+
         for (auto& binding : descriptorSet.getBindingValueVariant())
         {
             std::visit(
@@ -752,23 +789,20 @@ namespace TiRHI::Vulkan
                         using ValueType = typename T::ValueType;
                         using ResourceType = typename ValueType::value_type;
 
-                        if constexpr (std::is_same_v<ResourceType, std::pair<Texture*, Sampler*>>)
-                        {
-                            for (const auto& [texture, sampler] : value.values)
-                            {
-                                if (texture)
-                                    m_trackedResources.emplace_back(texture);
-                                if (sampler)
-                                    m_trackedResources.emplace_back(sampler);
-                            }
-                        }
-                        else if constexpr (std::is_same_v<ResourceType, Texture*> ||
-                                           std::is_same_v<ResourceType, Buffer*>)
+                        if constexpr (std::is_same_v<ResourceType, Texture*> || std::is_same_v<ResourceType, Sampler*>)
                         {
                             for (auto* resource : value.values)
                             {
                                 if (resource)
                                     m_trackedResources.emplace_back(resource);
+                            }
+                        }
+                        else if constexpr (std::is_same_v<ResourceType, DescriptorSet::BufferBinding::BufferDescriptor>)
+                        {
+                            for (const auto& bufferDescriptor : value.values)
+                            {
+                                if (bufferDescriptor.buffer)
+                                    m_trackedResources.emplace_back(bufferDescriptor.buffer);
                             }
                         }
                         else
@@ -780,7 +814,7 @@ namespace TiRHI::Vulkan
                 binding);
         }
         m_trackedResources.emplace_back(std::in_place_type<std::pair<DescriptorSet*, uint32_t>>, &descriptorSet,
-                                        getRHI().getCurrentFrame());
+                                        getRHI().getCurrentFrameSlot());
     }
 
     void CommandList::trackResource(Private::StagingBuffer&& stagingBuffer)

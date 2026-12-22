@@ -11,6 +11,17 @@ namespace TiRHI::DirectX12
     {
         std::vector<AdapterFeatures> features;
 
+        // Query the minimum shader model required for direct descriptor heap indexing.
+        D3D12_FEATURE_DATA_SHADER_MODEL shaderModel{D3D_SHADER_MODEL_6_6};
+        D3D12_FEATURE_DATA_D3D12_OPTIONS options{};
+        if (SUCCEEDED(device->CheckFeatureSupport(D3D12_FEATURE_SHADER_MODEL, &shaderModel, sizeof(shaderModel))) &&
+            shaderModel.HighestShaderModel >= D3D_SHADER_MODEL_6_6 &&
+            SUCCEEDED(device->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS, &options, sizeof(options))) &&
+            options.ResourceBindingTier >= D3D12_RESOURCE_BINDING_TIER_3)
+        {
+            features.push_back(AdapterFeatures::BindlessSet);
+        }
+
         D3D12_FEATURE_DATA_D3D12_OPTIONS5 options5{};
 
         if (SUCCEEDED(device->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS5, &options5, sizeof(options5))))

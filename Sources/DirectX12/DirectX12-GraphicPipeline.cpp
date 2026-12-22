@@ -20,7 +20,7 @@ namespace TiRHI::DirectX12
     {
     }
 
-    bool GraphicPipeline::build()
+    bool GraphicPipeline::buildImpl()
     {
         if (!sanityCheck())
             return false;
@@ -42,10 +42,12 @@ namespace TiRHI::DirectX12
             m_D3D12DescriptorRootSignatureLayout = descriptorManager.getEmptyDescriptorRootSignatureLayout();
         }
 
+        if (!m_D3D12DescriptorRootSignatureLayout)
+            return false;
+
         // Graphics pipeline
         D3D12_GRAPHICS_PIPELINE_STATE_DESC desc{};
-        desc.pRootSignature =
-            m_D3D12DescriptorRootSignatureLayout ? m_D3D12DescriptorRootSignatureLayout->rootSignature.Get() : nullptr;
+        desc.pRootSignature = m_D3D12DescriptorRootSignatureLayout->rootSignature.Get();
 
         const BinaryModule* vertexModule = nullptr;
 

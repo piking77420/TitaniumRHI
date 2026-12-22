@@ -36,6 +36,7 @@ namespace TiRHI::DirectX12
         struct DrawIndirectSignatures
         {
             MComPtr<ID3D12CommandSignature> drawSignature;
+
             MComPtr<ID3D12CommandSignature> drawIndexedSignature;
         };
 
@@ -46,6 +47,11 @@ namespace TiRHI::DirectX12
                 return device.m_drawIndirectSignatures;
             }
 
+            static const DrawIndirectSignatures& getDrawSignatures(const Device& device)
+            {
+                return device.m_drawSignatures;
+            }
+
             static DirectX12::Private::DescriptorAllocator& getDescriptorAllocatorRTV(Device& device)
             {
                 return device.m_descriptorAllocatorRtv;
@@ -54,6 +60,16 @@ namespace TiRHI::DirectX12
             static DirectX12::Private::DescriptorAllocator& getDescriptorAllocatorDsv(Device& device)
             {
                 return device.m_descriptorAllocatorDsv;
+            }
+
+            static DirectX12::Private::DescriptorAllocator& getCpuImageAllocator(Device& device)
+            {
+                return device.m_cpuImageAllocator;
+            }
+
+            static DirectX12::Private::DescriptorAllocator& getCpuSamplerAllocator(Device& device)
+            {
+                return device.m_cpuSamplerAllocator;
             }
 
             static DirectX12::Private::DescriptorAllocator& getDescriptorAllocatorSampler(Device& device)
@@ -153,6 +169,15 @@ namespace TiRHI::DirectX12
 
         DirectX12::Private::DescriptorAllocator m_descriptorAllocatorRtv;
 
+        // We have Cpu allocator because Microsoft requires the source of CopyDescriptorsSimple()
+        // to be none shader visiable
+        // https://learn.microsoft.com/en-us/windows/win32/api/d3d12/nf-d3d12-id3d12device-copydescriptorssimple
+        DirectX12::Private::DescriptorAllocator m_cpuImageAllocator;
+
+        DirectX12::Private::DescriptorAllocator m_cpuSamplerAllocator;
+
+        ///
+
         DirectX12::Private::DescriptorAllocator m_descriptorAllocatorSampler;
 
         DirectX12::Private::DescriptorAllocator m_descriptorAllocatorCbvSrvUav;
@@ -166,6 +191,7 @@ namespace TiRHI::DirectX12
         TiRHI::Private::DeferredDeletionQueue m_deferredDeletionQueue;
 
         DrawIndirectSignatures m_drawIndirectSignatures;
+        DrawIndirectSignatures m_drawSignatures;
 
         bool createDevice(const MComPtr<IDXGIAdapter1>& adapter1);
 

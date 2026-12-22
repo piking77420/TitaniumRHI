@@ -86,7 +86,7 @@ namespace TiRHI::Private
 
         std::vector<TimeStamp> collect() const
         {
-            return m_collectedTimeStamps[this->getRHI().getCurrentFrame()];
+            return m_collectedTimeStamps[this->getRHI().getCurrentFrameSlot()];
         }
 
     protected:
@@ -160,7 +160,7 @@ namespace TiRHI::Private
 
         TimeStampContext& getRecordedTimeStampContext()
         {
-            return m_recorded[this->getRHI().getCurrentFrame()];
+            return m_recorded[this->getRHI().getCurrentFrameSlot()];
         }
 
         std::array<TimeStampContext, MaxFramesInFlight> m_recorded;

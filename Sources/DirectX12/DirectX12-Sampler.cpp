@@ -49,18 +49,29 @@ namespace TiRHI::DirectX12
         }
     } // namespace
 
+    Sampler::Sampler(Sampler&& other) noexcept
+        : Sampler(other.getDevice())
+    {
+        *this = std::move(other);
+    }
+
+    Sampler& Sampler::operator=(Sampler&& other) noexcept
+    {
+        if (this != &other)
+        {
+            if (m_samplerCpuHandle)
+                Device::Private::getCpuSamplerAllocator(getDevice()).release(*m_samplerCpuHandle);
+            BaseSampler::operator=(std::move(other));
+            setLastFrameUsed(other.getLastFrameUsed());
+            m_samplerCpuHandle = std::exchange(other.m_samplerCpuHandle, std::nullopt);
+        }
+        return *this;
+    }
+
     Sampler::~Sampler()
     {
-        auto& defferdDestroy = Device::Private::getDeferredDeletionQueue(getDevice());
-        defferdDestroy.retire(getLastFrameUsed(),
-                              [device = &getDevice(), sampler = std::move(m_samplerCpuHandle),
-                               cpuHandle = std::move(m_samplerCpuHandle)]() mutable
-                              {
-                                  Device::Private::getDescriptorAllocatorSampler(*device).release(*cpuHandle);
-                                  sampler.reset();
-                              });
-
-        setLastFrameUsed(0);
+        if (m_samplerCpuHandle)
+            Device::Private::getCpuSamplerAllocator(getDevice()).release(*m_samplerCpuHandle);
     }
 
     Sampler::Sampler(Device& device)
@@ -95,7 +106,8 @@ namespace TiRHI::DirectX12
             return false;
         }
 
-        m_samplerCpuHandle = Device::Private::getDescriptorAllocatorSampler(getDevice()).create(getDevice());
+        if (!m_samplerCpuHandle)
+            m_samplerCpuHandle = Device::Private::getCpuSamplerAllocator(getDevice()).create(getDevice());
 
         if (!m_samplerCpuHandle || !*m_samplerCpuHandle)
             return false;

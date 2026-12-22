@@ -17,7 +17,7 @@ namespace TiRHI::DirectX12
                     [pipelineState = std::move(m_pipelineState)]() mutable { pipelineState.Reset(); });
     }
 
-    bool ComputePipeline::build()
+    bool ComputePipeline::buildImpl()
     {
         auto& descriptorManager = Device::Private::getDescriptorManager(getDevice());
         const auto descriptorSetLayoutEntries = getDescriptorSetLayoutEntries();

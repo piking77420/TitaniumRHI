@@ -2,6 +2,7 @@
 #define TITANIUM_RHI_TYPES_H
 
 #include <array>
+#include <compare>
 #include <functional>
 #include <type_traits>
 #include <variant>
@@ -753,18 +754,31 @@ namespace TiRHI
     RHI_DEFINE_ENUM_FLAGS(BufferUsage)
     IMPLEMENT_TO_STRING_FLAGS_TITANIUM(BufferUsage, RHI_BUFFER_USAGE_FLAG_LIST)
 
-#define RHI_BUFFER_UPDATE_MODE_LIST(X)                                                                                 \
-    X(Static)                                                                                                          \
-    X(Dynamic)
+#define RHI_BUFFER_MEMORY_LIST(X) \
+    X(DeviceLocal) \
+    X(HostVisible)
 
-    enum struct BufferUpdateMode : uint8_t
+    enum struct BufferMemory : uint8_t
     {
 #define X(name) name,
-        RHI_BUFFER_UPDATE_MODE_LIST(X)
+        RHI_BUFFER_MEMORY_LIST(X)
 #undef X
     };
 
-    IMPLEMENT_TO_STRING_TITANIUM(BufferUpdateMode, RHI_BUFFER_UPDATE_MODE_LIST)
+    IMPLEMENT_TO_STRING_TITANIUM(BufferMemory, RHI_BUFFER_MEMORY_LIST)
+
+#define RHI_BUFFER_FRAME_MODE_LIST(X) \
+    X(Single) \
+    X(PerFrame)
+
+    enum struct BufferFrameMode : uint8_t
+    {
+#define X(name) name,
+        RHI_BUFFER_FRAME_MODE_LIST(X)
+#undef X
+    };
+
+    IMPLEMENT_TO_STRING_TITANIUM(BufferFrameMode, RHI_BUFFER_FRAME_MODE_LIST)
 
     struct TimeStamp
     {
@@ -853,6 +867,16 @@ namespace TiRHI
 
     using LogCallBackSignature = void (*)(const std::wstring&, RhiApi, RhiMessageSeverity);
 
+    static constexpr uint64_t WholeSize = std::numeric_limits<uint64_t>::max();
+
+    struct BufferRange
+    {
+        uint64_t offset = 0;
+        uint64_t range = WholeSize;
+
+        auto operator<=>(const BufferRange&) const = default;
+    };
+
     // Indexed draw
     struct DrawIndexedIndirectCommand
     {
@@ -911,12 +935,14 @@ namespace TiRHI
 
     constexpr uint32_t alignUp(uint32_t size, uint32_t alignment)
     {
-        return (size + alignment - 1) & ~(alignment - 1);
+        const auto remainder = size % alignment;
+        return remainder ? size + (alignment - remainder) : size;
     }
 
     constexpr uint64_t alignUp(uint64_t size, uint64_t alignment)
     {
-        return (size + alignment - 1) & ~(alignment - 1);
+        const auto remainder = size % alignment;
+        return remainder ? size + (alignment - remainder) : size;
     }
 
     constexpr size_t MaxFramesInFlight = 3;

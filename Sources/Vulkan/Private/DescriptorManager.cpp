@@ -208,9 +208,13 @@ namespace TiRHI::Vulkan::Private
                     vkBinding.binding = value.bindingIndex;
                     vkBinding.descriptorCount = value.count;
                     vkBinding.stageFlags = Private::toVulkan(value.shaderStageFlag);
-                    if constexpr (std::is_same_v<T, Vulkan::DescriptorSet::SampledTexture>)
+                    if constexpr (std::is_same_v<T, DescriptorSet::SampledImage>)
                     {
-                        vkBinding.descriptorType = vk::DescriptorType::eCombinedImageSampler;
+                        vkBinding.descriptorType = vk::DescriptorType::eSampledImage;
+                    }
+                    else if constexpr (std::is_same_v<T, DescriptorSet::SamplerBinding>)
+                    {
+                        vkBinding.descriptorType = vk::DescriptorType::eSampler;
                     }
                     else if constexpr (std::is_same_v<T, DescriptorSet::ConstantBuffer>)
                     {

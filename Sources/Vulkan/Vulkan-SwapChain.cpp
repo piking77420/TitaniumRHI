@@ -225,7 +225,7 @@ namespace TiRHI::Vulkan
 
     vk::Semaphore SwapChain::getNativeImageAvailableSemaphore() const
     {
-        return m_synchronisations[getDevice().getRHI().getCurrentFrame()].imageAvailableSemaphore.get();
+        return m_synchronisations[getDevice().getRHI().getCurrentFrameSlot()].imageAvailableSemaphore.get();
     }
 
     vk::Semaphore SwapChain::getNativeRenderFinishedSemaphore() const

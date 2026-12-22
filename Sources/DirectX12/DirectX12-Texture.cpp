@@ -7,27 +7,67 @@
 
 namespace TiRHI::DirectX12
 {
+    static Private::DescriptorAllocator& getAttachmentAllocator(Device& device, bool isDepth)
+    {
+        return isDepth ? Device::Private::getDescriptorAllocatorDsv(device)
+                       : Device::Private::getDescriptorAllocatorRTV(device);
+    }
+
     Texture::Texture(Device& device)
         : BaseTexture(device)
     {
     }
 
+    Texture::Texture(Texture&& other) noexcept
+        : Texture(other.getDevice())
+    {
+        *this = std::move(other);
+    }
+
+    Texture& Texture::operator=(Texture&& other) noexcept
+    {
+        if (this != &other)
+        {
+            release();
+            BaseTexture::operator=(std::move(other));
+            setLastFrameUsed(other.getLastFrameUsed());
+            m_image = std::move(other.m_image);
+            m_allocation = std::move(other.m_allocation);
+            m_renderTargetView = std::exchange(other.m_renderTargetView, std::nullopt);
+            m_cpuImageHandle = std::exchange(other.m_cpuImageHandle, std::nullopt);
+            m_shaderRenderView = std::exchange(other.m_shaderRenderView, std::nullopt);
+            m_unorderedAccessView = std::exchange(other.m_unorderedAccessView, std::nullopt);
+        }
+        return *this;
+    }
+
     Texture::~Texture()
     {
-        // there an allocation if this an not an swap chain image
+        release();
+    }
+
+    void Texture::release()
+    {
+        if (!m_image && !m_allocation)
+            return;
+        // Can be done imiditaly since cpu only
+        if (m_cpuImageHandle)
+            Device::Private::getCpuImageAllocator(getDevice()).release(*m_cpuImageHandle);
+
         if (m_allocation)
         {
             auto& deferredDestroy = Device::Private::getDeferredDeletionQueue(getDevice());
             deferredDestroy.retire(
                 getLastFrameUsed(),
                 [device = &getDevice(), image = std::move(m_image), alloc = std::move(m_allocation),
+                 isDepth = isDepthFormat(getFormat()),
                  renderTargetView = std::exchange(m_renderTargetView, std::nullopt),
                  shaderRenderView = std::exchange(m_shaderRenderView, std::nullopt),
                  unorderedAccessView = std::exchange(m_unorderedAccessView, std::nullopt)]() mutable
                 {
                     if (renderTargetView)
                     {
-                        Device::Private::getDescriptorAllocatorRTV(*device).release(*renderTargetView);
+                        getAttachmentAllocator(*device, isDepth).release(*renderTargetView);
                     }
 
                     if (shaderRenderView)
@@ -52,7 +92,7 @@ namespace TiRHI::DirectX12
         {
             if (m_renderTargetView)
             {
-                Device::Private::getDescriptorAllocatorRTV(getDevice()).release(*m_renderTargetView);
+                getAttachmentAllocator(getDevice(), isDepthFormat(getFormat())).release(*m_renderTargetView);
                 m_renderTargetView.reset();
             }
 
@@ -149,90 +189,63 @@ namespace TiRHI::DirectX12
         const D3D12_RESOURCE_DESC resourceDesc = m_image->GetDesc();
         const bool generateMipmaps = (getFlags() & TextureFlags::GenerateMipmaps) != TextureFlags::None;
 
-        // TODO use lambda
-        // OR REFACTOR
-
-        // RTV / DSV
         if ((getFlags() & TextureFlags::RenderTarget) != TextureFlags::None)
         {
+            m_renderTargetView = getAttachmentAllocator(device, isDepth).create(device);
+            if (!m_renderTargetView)
+                return false;
+
             if (isDepth)
             {
-                m_renderTargetView = Device::Private::getDescriptorAllocatorDsv(device).create(device);
-
-                if (m_renderTargetView)
-                {
-                    D3D12_DEPTH_STENCIL_VIEW_DESC desc{};
-                    desc.Format = DirectX12::Private::toDirectX12(getFormat());
-                    desc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D;
-                    desc.Flags = D3D12_DSV_FLAG_NONE;
-                    desc.Texture2D.MipSlice = 0;
-
-                    nativeDevice->CreateDepthStencilView(m_image.Get(), &desc, m_renderTargetView->cpuHandle);
-                }
-                else
-                {
-                    isOk = false;
-                }
+                D3D12_DEPTH_STENCIL_VIEW_DESC desc{};
+                desc.Format = DirectX12::Private::toDirectX12(getFormat());
+                desc.ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D;
+                nativeDevice->CreateDepthStencilView(m_image.Get(), &desc, m_renderTargetView->cpuHandle);
             }
             else
             {
-                m_renderTargetView = Device::Private::getDescriptorAllocatorRTV(device).create(device);
-
-                if (m_renderTargetView)
-                {
-                    D3D12_RENDER_TARGET_VIEW_DESC desc{};
-                    desc.Format = DirectX12::Private::toDirectX12(getFormat());
-                    desc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
-                    desc.Texture2D.MipSlice = 0;
-                    desc.Texture2D.PlaneSlice = 0;
-
-                    nativeDevice->CreateRenderTargetView(m_image.Get(), &desc, m_renderTargetView->cpuHandle);
-                }
-                else
-                {
-                    isOk = false;
-                }
+                D3D12_RENDER_TARGET_VIEW_DESC desc{};
+                desc.Format = DirectX12::Private::toDirectX12(getFormat());
+                desc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
+                nativeDevice->CreateRenderTargetView(m_image.Get(), &desc, m_renderTargetView->cpuHandle);
             }
         }
 
-        // SRV
-        if ((getFlags() & TextureFlags::ShaderResource) != TextureFlags::None ||
-            generateMipmaps)
+        const bool sampled = (getFlags() & TextureFlags::ShaderResource) != TextureFlags::None;
+        if (sampled || generateMipmaps)
         {
-            const uint32_t descriptorCount = subResourceCount + (generateMipmaps ? 1 : 0);
-            m_shaderRenderView =
-                Device::Private::getDescriptorAllocatorCbvSrvUav(device).create(device, descriptorCount);
+            D3D12_SHADER_RESOURCE_VIEW_DESC desc{};
+            desc.Format = isDepth ? DirectX12::Private::toDirectX12SRVFormat(getFormat())
+                                  : DirectX12::Private::toDirectX12(getFormat());
+            desc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+            desc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
 
-            if (m_shaderRenderView)
+            if (sampled)
             {
-                D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = m_shaderRenderView->cpuHandle;
-                D3D12_SHADER_RESOURCE_VIEW_DESC desc{};
+                m_cpuImageHandle = Device::Private::getCpuImageAllocator(device).create(device);
+                if (!m_cpuImageHandle)
+                    return false;
 
-                desc.Format = isDepth ? DirectX12::Private::toDirectX12SRVFormat(getFormat())
-                                      : DirectX12::Private::toDirectX12(getFormat());
-
-                desc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
-                desc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-
-                desc.Texture2D.MostDetailedMip = 0;
                 desc.Texture2D.MipLevels = resourceDesc.MipLevels;
-                desc.Texture2D.PlaneSlice = 0;
-                desc.Texture2D.ResourceMinLODClamp = 0.0f;
-
-                nativeDevice->CreateShaderResourceView(m_image.Get(), &desc, cpuHandle); // create base one
-                desc.Texture2D.MipLevels = 1;
-
-                const UINT firstMip = generateMipmaps ? 0 : 1;
-                for (UINT srcMip = firstMip; srcMip < resourceDesc.MipLevels; ++srcMip)
-                {
-                    cpuHandle.ptr += descriptorStrideCBV_SRV_UAV;
-                    desc.Texture2D.MostDetailedMip = srcMip;
-                    nativeDevice->CreateShaderResourceView(m_image.Get(), &desc, cpuHandle);
-                }
+                nativeDevice->CreateShaderResourceView(m_image.Get(), &desc, m_cpuImageHandle->cpuHandle);
             }
-            else
+
+            // Mip generation binds these individual views directly.
+            if (generateMipmaps)
             {
-                isOk = false;
+                m_shaderRenderView =
+                    Device::Private::getDescriptorAllocatorCbvSrvUav(device).create(device, resourceDesc.MipLevels);
+                if (!m_shaderRenderView)
+                    return false;
+
+                auto destination = m_shaderRenderView->cpuHandle;
+                desc.Texture2D.MipLevels = 1;
+                for (UINT mip = 0; mip < resourceDesc.MipLevels; ++mip)
+                {
+                    desc.Texture2D.MostDetailedMip = mip;
+                    nativeDevice->CreateShaderResourceView(m_image.Get(), &desc, destination);
+                    destination.ptr += descriptorStrideCBV_SRV_UAV;
+                }
             }
         }
 

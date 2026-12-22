@@ -41,7 +41,7 @@ namespace TiRHI::Vulkan
             }
         };
 
-        bool build();
+        bool buildImpl();
 
     private:
         friend Private;

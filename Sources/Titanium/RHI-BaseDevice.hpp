@@ -63,6 +63,16 @@ namespace TiRHI
             return reinterpret_cast<T&>(*this);
         }
 
+        uint64_t getCompletedFrame() const
+        {
+            return m_completedFrame;
+        }
+
+        uint64_t getRecordedFrameValue() const
+        {
+            return m_recordedFrame;
+        }
+
         struct SubmitPresentDesc
         {
             TCommandList* commandList;
@@ -113,6 +123,14 @@ namespace TiRHI
         std::vector<AdapterFeatures> m_featuresEnable;
 
         Adapter m_adapter;
+
+        // may be put this in rhi
+        // the latest submission value known to have completed on the GPU.
+        uint64_t m_completedFrame = static_cast<uint64_t>(0);
+
+        // may be put this in rhi
+        // the value that the upcoming submission will signal
+        uint64_t m_recordedFrame = static_cast<uint64_t>(1);
 
         void onBuild(const std::span<const Adapter>& adapters, std::optional<size_t> index = {})
         {

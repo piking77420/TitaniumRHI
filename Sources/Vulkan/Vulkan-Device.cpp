@@ -127,7 +127,10 @@ namespace TiRHI::Vulkan
 
     void Device::waitUntilAccomplish()
     {
-        const uint64_t submissionValue = m_timeLine.nextSubmissionValueFrames[getRHI().getCurrentFrame()];
+        // TODO for each queue query the submission value an take the min
+        // the min since dont want to destroy resource that use by and pending working queue
+
+        const uint64_t submissionValue = m_timeLine.nextSubmissionValueFrames[getRHI().getCurrentFrameSlot()];
         uint64_t completed = m_device->getSemaphoreCounterValue(m_timeLine.timeLineSemaphore.get());
         m_deferredDeletionQueue.collect(completed);
 
@@ -140,9 +143,11 @@ namespace TiRHI::Vulkan
             vk::SemaphoreWaitInfo wait{};
             wait.setPSemaphores(&semaphore).setSemaphoreCount(1).setValues(submissionValue);
 
-            static constexpr uint64_t frameTickOptimal = 16.6666f * 1e6f;
+            static constexpr uint64_t frameTickOptimal = 16.6666f * 1e6f; // May be tune by user
             m_device->waitSemaphores(wait, frameTickOptimal);
         }
+        m_completedFrame = completed;
+        m_recordedFrame = ++m_timeLine.nextSubmissionValue;
     }
 
     void Device::submitPresent(std::span<const SubmitPresentDesc> submitPresentDesc)
@@ -200,7 +205,7 @@ namespace TiRHI::Vulkan
         }
 
         // https://vulkan.lunarg.com/doc/view/1.4.350.0/windows/antora/tutorial/latest/Synchronization/Frame_in_Flight/03_resource_lifetimes.html
-        const uint64_t submissionValue = ++m_timeLine.nextSubmissionValue;
+        const uint64_t submissionValue = m_timeLine.nextSubmissionValue;
         const vk::Semaphore semaphore = m_timeLine.timeLineSemaphore.get();
         auto& last = storage.back();
         last.signalSemaphores.push_back(semaphore);
@@ -219,7 +224,7 @@ namespace TiRHI::Vulkan
             if (submitPresentDesc.commandList)
                 submitPresentDesc.commandList->markResourceFrame(submissionValue);
         }
-        m_timeLine.nextSubmissionValueFrames[getRHI().getCurrentFrame()] = submissionValue;
+        m_timeLine.nextSubmissionValueFrames[getRHI().getCurrentFrameSlot()] = submissionValue;
 
         if (!swapChains.empty())
         {
@@ -423,13 +428,6 @@ namespace TiRHI::Vulkan
         m_commandPool = vkDevice.createCommandPoolUnique(vkCommandPoolCreateInfo);
 
         return m_commandPool.get();
-    }
-
-    uint64_t Device::Private::getNextSubmissionValue(const Device& device)
-    {
-        const size_t currentFrame = device.getRHI().getCurrentFrame();
-
-        return device.m_timeLine.nextSubmissionValueFrames[currentFrame];
     }
 
 } // namespace TiRHI::Vulkan

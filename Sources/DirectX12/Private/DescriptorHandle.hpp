@@ -19,7 +19,7 @@ namespace TiRHI::DirectX12::Private
 
         [[nodiscard]] inline explicit operator bool() const noexcept
         {
-            return count > 0 && cpuHandle.ptr != 0 && gpuHandle.ptr != 0;
+            return count > 0 && cpuHandle.ptr != 0;
         }
     };
 

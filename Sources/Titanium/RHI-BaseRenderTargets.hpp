@@ -116,7 +116,7 @@ namespace TiRHI
             return reinterpret_cast<T&>(*this);
         }
 
-        const std::optional<const _Texture*>& getDepthAttachement() const
+        std::optional<const _Texture*> getDepthAttachement() const
         {
             return m_depthAttachement;
         }

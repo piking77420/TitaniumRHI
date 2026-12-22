@@ -80,8 +80,21 @@ namespace TiRHI
             return m_pushConstant;
         }
 
+        bool build()
+        {
+            if (!static_cast<T&>(*this).buildImpl())
+                return false;
+
+            clearModules();
+            return true;
+        }
+
     protected:
-        // TODO clear it when build called
+        void clearModules()
+        {
+            m_binaryModule.clear();
+        }
+
         struct BinaryModule
         {
             ShaderStage stage;

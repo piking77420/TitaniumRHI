@@ -43,7 +43,7 @@ namespace TiRHI::Vulkan::Private
 
     void TimeStampManager::beginFrameImpl()
     {
-        const size_t currentFrame = getRHI().getCurrentFrame();
+        const size_t currentFrame = getRHI().getCurrentFrameSlot();
         TimeStampContext& recorded = getRecordedTimeStampContext();
         std::vector<TimeStamp>& collected = m_collectedTimeStamps[currentFrame];
         vk::Device device = getDevice().getNativeDevice();
@@ -108,7 +108,7 @@ namespace TiRHI::Vulkan::Private
         std::optional<size_t> index = startTimeStamp(name);
 
         if (index)
-            cmd.writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe, m_pools[getRHI().getCurrentFrame()].get(),
+            cmd.writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe, m_pools[getRHI().getCurrentFrameSlot()].get(),
                                *index);
     }
 
@@ -122,7 +122,7 @@ namespace TiRHI::Vulkan::Private
         std::optional<size_t> index = stopTimeStamp();
 
         if (index)
-            cmd.writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe, m_pools[getRHI().getCurrentFrame()].get(),
+            cmd.writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe, m_pools[getRHI().getCurrentFrameSlot()].get(),
                                *index);
     }
 
