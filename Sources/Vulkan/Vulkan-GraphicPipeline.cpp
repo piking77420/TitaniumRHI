@@ -221,9 +221,9 @@ namespace TiRHI::Vulkan
         layoutInfo.setPSetLayouts(descriptorSetLayouts.data())
             .setSetLayoutCount(static_cast<uint32_t>(descriptorSetLayouts.size()));
 
+        vk::PushConstantRange pushConstantRange{};
         if (const std::optional<PushConstant>& pushConstant = getPushConstant())
         {
-            vk::PushConstantRange pushConstantRange{};
             pushConstantRange.setStageFlags(Vulkan::Private::toVulkan(pushConstant->flag))
                 .setOffset(0)
                 .setSize(pushConstant->size);
