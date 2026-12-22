@@ -5,6 +5,7 @@
 #define NOMINMAX
 #endif
 
+#include <Titanium/API.hpp>
 #include <Titanium/RHI-Surface.hpp>
 #include <Titanium/RHITypes.hpp>
 #include <vulkan/vulkan.hpp>
@@ -14,7 +15,7 @@ namespace TiRHI::Vulkan
     class RHI;
     class Device;
 
-    class Surface : public BaseSurface<Surface, Device>
+    class TITANIUM_API Surface : public BaseSurface<Surface, Device>
     {
     public:
         static constexpr TiRHI::RhiApi Api = RhiApi::Vulkan;

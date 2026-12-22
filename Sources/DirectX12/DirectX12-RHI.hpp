@@ -5,6 +5,7 @@
 // for FromVulkanToDirectX12
 // https://github.com/mrouffet/FromVulkanToDirectX12/blob/main/Sources/mainDX12.cpp
 
+#include <Titanium/API.hpp>
 #include <Titanium/RHI-SpecialMembers.hpp>
 #include <stdint.h>
 #include <DirectX12-Header.hpp>
@@ -17,7 +18,7 @@
 
 namespace TiRHI::DirectX12
 {
-    class RHI : public TiRHI::BaseRHI<RHI>
+    class TITANIUM_API RHI : public TiRHI::BaseRHI<RHI>
     {
     public:
         static constexpr TiRHI::RhiApi Api = RhiApi::DirectX12;

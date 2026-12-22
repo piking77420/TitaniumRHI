@@ -1,6 +1,7 @@
 #ifndef TITANIUM_DIRECTX12_SWAPCHAIN_H
 #define TITANIUM_DIRECTX12_SWAPCHAIN_H
 
+#include <Titanium/API.hpp>
 #include <Titanium/RHI-SpecialMembers.hpp>
 #include <array>
 
@@ -19,7 +20,7 @@ namespace TiRHI::DirectX12
     class RHI;
     class Surface;
 
-    class SwapChain : public BaseSwapChain<SwapChain, Device, RenderPassDescriptor, RenderTargets, Texture>
+    class TITANIUM_API SwapChain : public BaseSwapChain<SwapChain, Device, RenderPassDescriptor, RenderTargets, Texture>
     {
     public:
         static constexpr TiRHI::RhiApi Api = RhiApi::DirectX12;

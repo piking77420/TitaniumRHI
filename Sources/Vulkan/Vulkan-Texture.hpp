@@ -1,6 +1,7 @@
 #ifndef TITANIUM_VULKAN_TEXTURE_H
 #define TITANIUM_VULKAN_TEXTURE_H
 
+#include <Titanium/API.hpp>
 #include <Titanium/RHI-BaseTexture.hpp>
 #include <Vulkan/Vulkan-Header.hpp>
 #include <Titanium/Private/FrameTracked.hpp>
@@ -11,7 +12,7 @@ namespace TiRHI::Vulkan
     class RHI;
     class Device;
 
-    class Texture : public BaseTexture<Texture, Device>, public TiRHI::Private::FrameTracked<Texture>
+    class TITANIUM_API Texture : public BaseTexture<Texture, Device>, public TiRHI::Private::FrameTracked<Texture>
     {
     public:
         static constexpr TiRHI::RhiApi Api = RhiApi::Vulkan;

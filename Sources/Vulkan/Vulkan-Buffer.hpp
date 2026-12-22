@@ -1,6 +1,7 @@
 #ifndef TITANIUM_VULKAN_BUFFER_H
 #define TITANIUM_VULKAN_BUFFER_H
 
+#include <Titanium/API.hpp>
 #include <type_traits>
 #include <Titanium/RHI-BaseBuffer.hpp>
 #include <Vulkan/Vulkan-Header.hpp>
@@ -11,7 +12,7 @@ namespace TiRHI::Vulkan
     class RHI;
     class Device;
 
-    class Buffer : public BaseBuffer<Buffer, Device>
+    class TITANIUM_API Buffer : public BaseBuffer<Buffer, Device>
     {
     public:
         static constexpr TiRHI::RhiApi Api = RhiApi::Vulkan;

@@ -1,6 +1,7 @@
 #ifndef TITANIUM_VULKAN_SWAPCHAIN_H
 #define TITANIUM_VULKAN_SWAPCHAIN_H
 
+#include <Titanium/API.hpp>
 #include <Vulkan/Vulkan-Header.hpp>
 #include <Titanium/RHI-BaseSwapChain.hpp>
 #include <Vulkan/Vulkan-AcquiredFrame.hpp>
@@ -15,7 +16,7 @@ namespace TiRHI::Vulkan
     class Surface;
     class CommandList;
 
-    class SwapChain : public BaseSwapChain<SwapChain, Device, Vulkan::RenderPassDescriptor,
+    class TITANIUM_API SwapChain : public BaseSwapChain<SwapChain, Device, Vulkan::RenderPassDescriptor,
                                            Vulkan::RenderTargets,
                                            Vulkan::Texture>
     {

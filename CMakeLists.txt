@@ -29,7 +29,14 @@ if(NOT TITANIUM_RHI_BACKEND IN_LIST RHI_BACKENDS)
     )
 endif()
 
-add_library(TitaniumRHI STATIC)
+option(TITANIUM_BUILD_SHARED "Build TitaniumRHI as a shared library" ${BUILD_SHARED_LIBS})
+if(TITANIUM_BUILD_SHARED)
+    add_library(TitaniumRHI SHARED)
+    target_compile_definitions(TitaniumRHI PUBLIC TITANIUM_SHARED)
+    set_target_properties(TitaniumRHI PROPERTIES CXX_VISIBILITY_PRESET hidden)
+else()
+    add_library(TitaniumRHI STATIC)
+endif()
 target_compile_features(TitaniumRHI PUBLIC cxx_std_23)
 
 ## Enable Validation Layer

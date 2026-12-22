@@ -1,6 +1,7 @@
 #ifndef TITANIUM_RHI_BASE_RHI_H
 #define TITANIUM_RHI_BASE_RHI_H
 
+#include <Titanium/API.hpp>
 #include <algorithm>
 #include <concepts>
 #include <span>
@@ -12,7 +13,7 @@ namespace TiRHI
 {
     struct RHIGlobalState
     {
-        static inline LogCallBackSignature logCallBack{nullptr};
+        static TITANIUM_API LogCallBackSignature logCallBack;
     };
 
     template<typename Derived>
