@@ -136,6 +136,10 @@ namespace TiRHI::DirectX12
             m_adapter = adapters[m_adapterIndex];
             onCreateDeviceSuccess(adapters[m_adapterIndex], success);
             return success && initMemoryAllocator(adapter) &&
+                   m_cpuImageAllocator.setDescriptorHeapType(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV)
+                       .build(*this, false) &&
+                   m_cpuSamplerAllocator.setDescriptorHeapType(D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER)
+                       .build(*this, false) &&
                    m_descriptorAllocatorDsv
                        .setDescriptorHeapType(D3D12_DESCRIPTOR_HEAP_TYPE::D3D12_DESCRIPTOR_HEAP_TYPE_DSV)
                        .build(*this) &&

@@ -32,9 +32,15 @@ namespace TiRHI::Vulkan
     };
 
     template<>
-    struct vkDescriptorType<DescriptorSet::SampledTexture>
+    struct vkDescriptorType<DescriptorSet::SampledImage>
     {
-        static constexpr vk::DescriptorType NativeType = vk::DescriptorType::eCombinedImageSampler;
+        static constexpr vk::DescriptorType NativeType = vk::DescriptorType::eSampledImage;
+    };
+
+    template<>
+    struct vkDescriptorType<DescriptorSet::SamplerBinding>
+    {
+        static constexpr vk::DescriptorType NativeType = vk::DescriptorType::eSampler;
     };
 
     template<>
@@ -115,46 +121,32 @@ namespace TiRHI::Vulkan
                                 {
                                     return;
                                 }
-                                else if constexpr (std::is_same_v<BindingType, DescriptorSet::SampledTexture>)
+                                else if constexpr (std::is_same_v<BindingType, DescriptorSet::SampledImage> ||
+                                                   std::is_same_v<BindingType, DescriptorSet::SamplerBinding> ||
+                                                   std::is_same_v<BindingType, DescriptorSet::UnorderedAccessTexture>)
                                 {
-                                    if constexpr (std::is_same_v<typename StoredType::ValueType,
-                                                                 typename BindingType::ValueType>)
+                                    if constexpr (std::is_same_v<StoredType, DescriptorSet::BindingStorage<BindingType>>)
                                     {
-                                        const size_t count =
-                                            std::min(storedValue.values.size(), static_cast<size_t>(binding.count));
-                                        for (size_t element = 0; element < count; ++element)
+                                        for (size_t element = 0; element < storedValue.values.size(); ++element)
                                         {
-                                            const auto& [texture, sampler] = storedValue.values[element];
-                                            if (!texture || !sampler)
+                                            auto* resource = storedValue.values[element];
+                                            if (!resource)
                                                 continue;
 
                                             vk::DescriptorImageInfo imageInfo{};
-                                            imageInfo.setSampler(Sampler::Private::getSampler(*sampler))
-                                                .setImageView(Texture::Private::getImageView(*texture))
-                                                .setImageLayout(vk::ImageLayout::eShaderReadOnlyOptimal);
-
-                                            appendImageWrite(binding, frameIndex, static_cast<uint32_t>(element),
-                                                             vkDescriptorType<BindingType>::NativeType, imageInfo);
-                                        }
-                                    }
-                                }
-                                else if constexpr (std::is_same_v<BindingType, DescriptorSet::UnorderedAccessTexture>)
-                                {
-                                    if constexpr (std::is_same_v<typename StoredType::ValueType,
-                                                                 typename BindingType::ValueType>)
-                                    {
-                                        const size_t count =
-                                            std::min(storedValue.values.size(), static_cast<size_t>(binding.count));
-                                        for (size_t element = 0; element < count; ++element)
-                                        {
-                                            const Texture* texture = storedValue.values[element];
-                                            if (!texture)
-                                                continue;
-
-                                            vk::DescriptorImageInfo imageInfo{};
-                                            imageInfo.setImageView(Texture::Private::getImageView(*texture))
-                                                .setImageLayout(vk::ImageLayout::eGeneral);
-
+                                            if constexpr (std::is_same_v<BindingType, DescriptorSet::SamplerBinding>)
+                                            {
+                                                imageInfo.setSampler(Sampler::Private::getSampler(*resource));
+                                            }
+                                            else
+                                            {
+                                                constexpr auto imageLayout =
+                                                    std::is_same_v<BindingType, DescriptorSet::SampledImage>
+                                                        ? vk::ImageLayout::eShaderReadOnlyOptimal
+                                                        : vk::ImageLayout::eGeneral;
+                                                imageInfo.setImageView(Texture::Private::getImageView(*resource))
+                                                    .setImageLayout(imageLayout);
+                                            }
                                             appendImageWrite(binding, frameIndex, static_cast<uint32_t>(element),
                                                              vkDescriptorType<BindingType>::NativeType, imageInfo);
                                         }
@@ -235,8 +227,8 @@ namespace TiRHI::Vulkan
         if (this == &other)
             return *this;
 
-        BaseDescriptorSet::operator=(std::move(other));
         reset();
+        BaseDescriptorSet::operator=(std::move(other));
         m_handle = std::exchange(other.m_handle, {});
 
         return *this;

@@ -50,7 +50,7 @@ namespace TiRHI::DirectX12::Private
             return *this;
         }
 
-        bool build(Device& device);
+        bool build(Device& device, bool shaderVisible = true);
 
         std::optional<DescriptorHandle> create(Device& device, uint32_t count = 1);
 

@@ -41,11 +41,18 @@ namespace TiRHI
             }
         };
 
-        struct SampledTexture : public BaseBinding
+        struct SampledImage : public BaseBinding
         {
-            using ValueType = std::vector<std::pair<_Texture*, _Sampler*>>;
+            using ValueType = std::vector<_Texture*>;
 
-            auto operator<=>(const SampledTexture&) const = default;
+            auto operator<=>(const SampledImage&) const = default;
+        };
+
+        struct SamplerBinding : public BaseBinding
+        {
+            using ValueType = std::vector<_Sampler*>;
+
+            auto operator<=>(const SamplerBinding&) const = default;
         };
 
         struct UnorderedAccessTexture : public BaseBinding
@@ -83,7 +90,8 @@ namespace TiRHI
         };
 
         using Binding =
-            std::variant<SampledTexture, UnorderedAccessTexture, ConstantBuffer, ReadOnlyBuffer, UnorderedAccessBuffer>;
+            std::variant<SampledImage, SamplerBinding, UnorderedAccessTexture, ConstantBuffer,
+                         ReadOnlyBuffer, UnorderedAccessBuffer>;
 
         struct BindingsLayout
         {
@@ -190,6 +198,7 @@ namespace TiRHI
 
         BaseDescriptorSet(BaseDescriptorSet&& other) noexcept
             : Object<T, TDevice>(std::move(other))
+            , m_type(other.m_type)
             , m_bindingsLayout(std::exchange(other.m_bindingsLayout, {}))
             , m_isDirty(std::exchange(other.m_isDirty, {}))
             , m_hasBeenBuild(std::exchange(other.m_hasBeenBuild, {}))
@@ -203,6 +212,7 @@ namespace TiRHI
             if (this == &other)
                 return *this;
             Object<T, TDevice>::operator=(std::move(other));
+            m_type = other.m_type;
             m_bindingsLayout = std::exchange(other.m_bindingsLayout, {});
             m_isDirty = std::exchange(other.m_isDirty, {});
             m_hasBeenBuild = std::exchange(other.m_hasBeenBuild, {});
@@ -359,7 +369,7 @@ namespace TiRHI
         bool m_isDirty = false;
 
     private:
-        DescriptorSetType m_type;
+        DescriptorSetType m_type = DescriptorSetType::Traditional;
 
         BindingsLayout m_bindingsLayout;
 

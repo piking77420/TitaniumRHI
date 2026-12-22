@@ -19,13 +19,13 @@ namespace TiRHI::DirectX12
 
         Sampler() = delete;
         ~Sampler();
-        Sampler(Sampler&&) noexcept = default;
-        Sampler& operator=(Sampler&&) noexcept = default;
+        Sampler(Sampler&& other) noexcept;
+        Sampler& operator=(Sampler&& other) noexcept;
         explicit Sampler(Device& device);
 
         bool build();
 
-        const std::optional<TiRHI::DirectX12::Private::DescriptorHandle>& getShaderViewHandle() const
+        const std::optional<TiRHI::DirectX12::Private::DescriptorHandle>& getCpuHandle() const
         {
             return m_samplerCpuHandle;
         }

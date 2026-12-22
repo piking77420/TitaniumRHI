@@ -56,6 +56,16 @@ namespace TiRHI::DirectX12
                 return device.m_descriptorAllocatorDsv;
             }
 
+            static DirectX12::Private::DescriptorAllocator& getCpuImageAllocator(Device& device)
+            {
+                return device.m_cpuImageAllocator;
+            }
+
+            static DirectX12::Private::DescriptorAllocator& getCpuSamplerAllocator(Device& device)
+            {
+                return device.m_cpuSamplerAllocator;
+            }
+
             static DirectX12::Private::DescriptorAllocator& getDescriptorAllocatorSampler(Device& device)
             {
                 return device.m_descriptorAllocatorSampler;
@@ -152,6 +162,15 @@ namespace TiRHI::DirectX12
         MComPtr<D3D12MA::Allocator> m_allocator;
 
         DirectX12::Private::DescriptorAllocator m_descriptorAllocatorRtv;
+
+        // We have Cpu allocator because Microsoft requires the source of CopyDescriptorsSimple()
+        // to be none shader visiable
+        // https://learn.microsoft.com/en-us/windows/win32/api/d3d12/nf-d3d12-id3d12device-copydescriptorssimple
+        DirectX12::Private::DescriptorAllocator m_cpuImageAllocator;
+
+        DirectX12::Private::DescriptorAllocator m_cpuSamplerAllocator;
+
+        ///
 
         DirectX12::Private::DescriptorAllocator m_descriptorAllocatorSampler;
 

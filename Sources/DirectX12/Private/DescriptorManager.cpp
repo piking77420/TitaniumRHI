@@ -1,3 +1,6 @@
+#include <DirectX12/DirectX12-Device.hpp>
+#include <DirectX12/DirectX12-Texture.hpp>
+#include <DirectX12/DirectX12-Sampler.hpp>
 #include <bit>
 #include <type_traits>
 #include <DirectX12/Private/DescriptorManager.hpp>
@@ -5,11 +8,52 @@
 
 namespace TiRHI::DirectX12::Private
 {
-    template<typename T>
-    struct DX12DescriptorType;
+    template<typename Resource>
+    std::optional<DescriptorHandle> DescriptorManager::createTable(Device& device,
+                                                                   const std::vector<Resource*>& resources)
+    {
+        for (auto* resource : resources)
+            if (!resource || !resource->getCpuHandle())
+                return std::nullopt;
+
+        auto& allocator = std::is_same_v<Resource, Sampler> ? Device::Private::getDescriptorAllocatorSampler(device)
+                                                            : Device::Private::getDescriptorAllocatorCbvSrvUav(device);
+        auto table = allocator.create(device, static_cast<uint32_t>(resources.size()));
+        if (!table)
+        {
+            RHI_LOG_ERROR(L"Failed to allocate descriptor table", RhiApi::DirectX12);
+            return std::nullopt;
+        }
+
+        const D3D12_DESCRIPTOR_HEAP_TYPE type = allocator.getDescriptorHeapType();
+        const UINT stride = m_device->GetDescriptorHandleIncrementSize(type);
+        D3D12_CPU_DESCRIPTOR_HANDLE destination = table->cpuHandle;
+        for (auto* resource : resources)
+        {
+            m_device->CopyDescriptorsSimple(1, destination, resource->getCpuHandle()->cpuHandle, type);
+            destination.ptr += stride;
+        }
+        return table;
+    }
+
+    template std::optional<DescriptorHandle> DescriptorManager::createTable(Device&, const std::vector<Texture*>&);
+
+    template std::optional<DescriptorHandle> DescriptorManager::createTable(Device&, const std::vector<Sampler*>&);
 
     template<typename T>
     struct DX12DescriptorType;
+
+    template<>
+    struct DX12DescriptorType<DescriptorSet::SampledImage>
+    {
+        static constexpr D3D12_DESCRIPTOR_RANGE_TYPE NativeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
+    };
+
+    template<>
+    struct DX12DescriptorType<DescriptorSet::SamplerBinding>
+    {
+        static constexpr D3D12_DESCRIPTOR_RANGE_TYPE NativeType = D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER;
+    };
 
     template<>
     struct DX12DescriptorType<DescriptorSet::ConstantBuffer>
@@ -169,6 +213,10 @@ namespace TiRHI::DirectX12::Private
         static_assert(static_cast<size_t>(ShaderStage::Count) == 14);
         static_assert(static_cast<size_t>(ShaderStageFlags::Callable) == 1u << 13);
 
+        // we need an builder since parameter.DescriptorTable.pDescriptorRanges take an ptr
+        // if we give an an vector and the vector realloc all previous paramets
+        // parameter.DescriptorTable.pDescriptorRanges would be invalid RangeBuilder keep track of reference and later
+        // resolve parameters and writte correct ptr
         RangeBuilder rangesBuilder;
         std::vector<DescriptorSetMapping> sets;
         uint32_t pushConstantParameterIndex = 0;
@@ -192,28 +240,17 @@ namespace TiRHI::DirectX12::Private
                         if (!value.count)
                             return;
 
-                        forEachShaderStage(value.shaderStageFlag, [&](ShaderStageFlags stage, uint32_t index)
-                        {
-                            set.bindings[value.bindingIndex][index] = static_cast<uint32_t>(parameters.size());
-                            auto addTable = [&](D3D12_DESCRIPTOR_RANGE_TYPE type)
+                        forEachShaderStage(
+                            value.shaderStageFlag,
+                            [&](ShaderStageFlags stage, uint32_t index)
                             {
+                                set.bindings[value.bindingIndex][index] = static_cast<uint32_t>(parameters.size());
                                 const auto range = rangesBuilder.getOrCreateRangeIndex(
-                                    {type, value.count, value.bindingIndex, entry.setIndex,
+                                    {DX12DescriptorType<T>::NativeType, value.count, value.bindingIndex, entry.setIndex,
                                      D3D12_DESCRIPTOR_RANGE_FLAG_NONE, 0});
                                 rangesBuilder.addReference(static_cast<uint32_t>(parameters.size()), range);
                                 parameters.emplace_back().ShaderVisibility = Private::toDirectX12(stage);
-                            };
-
-                            if constexpr (std::is_same_v<T, DescriptorSet::SampledTexture>)
-                            {
-                                addTable(D3D12_DESCRIPTOR_RANGE_TYPE_SRV);
-                                addTable(D3D12_DESCRIPTOR_RANGE_TYPE_SAMPLER);
-                            }
-                            else
-                            {
-                                addTable(DX12DescriptorType<T>::NativeType);
-                            }
-                        });
+                            });
                     },
                     binding);
             }
@@ -244,6 +281,8 @@ namespace TiRHI::DirectX12::Private
             pushConstantParameter.Constants.ShaderRegister = static_cast<UINT>(PushConstantRegister); // b0
             pushConstantParameter.Constants.RegisterSpace = static_cast<UINT>(PushConstantSpace);
             pushConstantParameter.Constants.Num32BitValues = constantCount;
+
+            // if there is multiple state mark as D3D12_SHADER_VISIBILITY_ALL ...
             pushConstantParameter.ShaderVisibility = std::popcount(static_cast<uint32_t>(pushConstant->flag)) >= 2
                                                          ? D3D12_SHADER_VISIBILITY_ALL
                                                          : Private::toDirectX12(pushConstant->flag);

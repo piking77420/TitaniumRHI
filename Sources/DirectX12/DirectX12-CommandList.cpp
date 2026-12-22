@@ -588,79 +588,35 @@ namespace TiRHI::DirectX12
                     if (!bindingData || bindingData->values.empty())
                         return;
 
-                    const auto& entry = bindingData->values.front();
-                    if constexpr (std::is_same_v<T, DescriptorSet::SampledTexture>)
+                    std::optional<TiRHI::DirectX12::Private::DescriptorHandle> handle;
+                    if constexpr (std::is_same_v<T, DescriptorSet::UnorderedAccessTexture>)
                     {
-                        const auto& [texture, sampler] = entry;
-                        if (!texture || !sampler)
-                            return;
-
-                        const auto handleTexture = Texture::Private::getShaderRenderViewHandle(*texture);
-
-                        const auto handleSampler = sampler->getShaderViewHandle();
-
-                        if (!handleTexture || !handleSampler || handleTexture->gpuHandle.ptr == 0 ||
-                            handleSampler->gpuHandle.ptr == 0)
-                        {
-                            return;
-                        }
-
-                        forEachShaderStage(value.shaderStageFlag,
-                                           [&](ShaderStageFlags, uint32_t index)
-                                           {
-                                               bindTable(stageIndices[index], handleTexture->gpuHandle);
-                                               bindTable(stageIndices[index] + 1, handleSampler->gpuHandle);
-                                           });
-
-                        trackResource(*texture);
-                        trackResource(*sampler);
-                    }
-                    else if constexpr (std::is_same_v<T, DescriptorSet::UnorderedAccessTexture>)
-                    {
-                        auto* texture = entry;
+                        auto* texture = bindingData->values.front();
                         if (!texture)
                             return;
-
-                        const std::optional<TiRHI::DirectX12::Private::DescriptorHandle> handleTexture =
-                            isComputePipeline ? Texture::Private::getUnorderedAccessView(*texture)
-                                              : Texture::Private::getShaderRenderViewHandle(*texture);
-
-                        if (!handleTexture || handleTexture->gpuHandle.ptr == 0)
-                        {
-                            return;
-                        }
-
-                        forEachShaderStage(value.shaderStageFlag,
-                                           [&](ShaderStageFlags, uint32_t index)
-                                           {
-                                               bindTable(stageIndices[index], handleTexture->gpuHandle);
-                                           });
-
+                        handle = Texture::Private::getUnorderedAccessView(*texture);
                         trackResource(*texture);
-                    }
-                    else if constexpr (std::is_same_v<T, DescriptorSet::ConstantBuffer> ||
-                                       std::is_same_v<T, DescriptorSet::ReadOnlyBuffer> ||
-                                       std::is_same_v<T, DescriptorSet::UnorderedAccessBuffer>)
-                    {
-                        const auto handleBuffer = descriptorSet.getBufferView(value.bindingIndex);
-                        if (!handleBuffer || handleBuffer->gpuHandle.ptr == 0)
-                        {
-                            return;
-                        }
-
-                        forEachShaderStage(value.shaderStageFlag,
-                                           [&](ShaderStageFlags, uint32_t index)
-                                           {
-                                               bindTable(stageIndices[index], handleBuffer->gpuHandle);
-                                           });
-
-                        for (const auto& descriptor : bindingData->values)
-                            trackResource(*descriptor.buffer);
                     }
                     else
                     {
-                        static_assert(AlwaysFalse<T>, "Unsupported binding type");
+                        handle = descriptorSet.getDescriptorTable(value.bindingIndex);
+                        if (!handle)
+                            return;
+
+                        for (const auto& entry : bindingData->values)
+                        {
+                            if constexpr (std::is_base_of_v<DescriptorSet::BufferBinding, T>)
+                                trackResource(*entry.buffer);
+                            else
+                                trackResource(*entry);
+                        }
                     }
+
+                    if (handle && handle->gpuHandle.ptr)
+                        forEachShaderStage(value.shaderStageFlag, [&](ShaderStageFlags, uint32_t index)
+                        {
+                            bindTable(stageIndices[index], handle->gpuHandle);
+                        });
                 },
                 binding);
         }

@@ -30,7 +30,7 @@ namespace TiRHI::DirectX12::Private
         }
     }
 
-    bool DescriptorAllocator::build(Device& device)
+    bool DescriptorAllocator::build(Device& device, bool shaderVisible)
     {
         if (!device.getNativeDevice())
             return false;
@@ -42,8 +42,8 @@ namespace TiRHI::DirectX12::Private
         if (m_capacity == 0)
             return false;
 
-        m_shaderVisible = m_descriptorHeapType == D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV ||
-                          m_descriptorHeapType == D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER;
+        m_shaderVisible = shaderVisible && (m_descriptorHeapType == D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV ||
+                                            m_descriptorHeapType == D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER);
 
         D3D12_DESCRIPTOR_HEAP_DESC heapDesc{};
         heapDesc.Type = m_descriptorHeapType;
@@ -100,8 +100,14 @@ namespace TiRHI::DirectX12::Private
         {
             return;
         }
-        const SIZE_T offset = handle.cpuHandle.ptr - m_baseCpuPtr.ptr;
         assert(m_descriptorSize != 0);
+        if (handle.cpuHandle.ptr < m_baseCpuPtr.ptr ||
+            handle.cpuHandle.ptr >= m_baseCpuPtr.ptr + SIZE_T{m_capacity} * m_descriptorSize)
+        {
+            assert(false && "Descriptor does not belong to this heap");
+            return;
+        }
+        const SIZE_T offset = handle.cpuHandle.ptr - m_baseCpuPtr.ptr;
         assert(offset % m_descriptorSize == 0);
         const SIZE_T start = static_cast<SIZE_T>(offset / m_descriptorSize);
 

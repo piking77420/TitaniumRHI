@@ -39,20 +39,30 @@ namespace TiRHI::DirectX12
 
         bool buildImpl();
 
-        std::optional<Private::DescriptorHandle> getBufferView(uint32_t bindingIndex) const;
+        void onWriteImpl(const BufferBinding& binding, const BufferBinding::ValueType& entries);
+
+        void onWriteImpl(const SampledImage& binding, const SampledImage::ValueType& entries);
+
+        void onWriteImpl(const SamplerBinding& binding, const SamplerBinding::ValueType& entries);
+
+        std::optional<Private::DescriptorHandle> getDescriptorTable(uint32_t bindingIndex) const;
 
     private:
-        struct BufferView
+        friend BaseType;
+
+        struct DescriptorTable
         {
             // A descriptor array occupies one contiguous allocation per slot.
             std::array<std::optional<Private::DescriptorHandle>, MaxFramesInFlight> handles{};
             size_t slotCount = 0;
         };
 
-        std::vector<BufferView> m_bufferViews;
+        std::vector<DescriptorTable> m_tables;
 
-        void onWriteImpl(const BufferBinding& binding, const BufferBinding::ValueType& entries);
-        void retire(BufferView& view);
+        DescriptorTable& resetTable(uint32_t index);
+
+        void retire(size_t index);
+
         void retireAll();
     };
 

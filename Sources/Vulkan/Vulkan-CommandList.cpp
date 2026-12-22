@@ -756,17 +756,7 @@ namespace TiRHI::Vulkan
                         using ValueType = typename T::ValueType;
                         using ResourceType = typename ValueType::value_type;
 
-                        if constexpr (std::is_same_v<ResourceType, std::pair<Texture*, Sampler*>>)
-                        {
-                            for (const auto& [texture, sampler] : value.values)
-                            {
-                                if (texture)
-                                    m_trackedResources.emplace_back(texture);
-                                if (sampler)
-                                    m_trackedResources.emplace_back(sampler);
-                            }
-                        }
-                        else if constexpr (std::is_same_v<ResourceType, Texture*>)
+                        if constexpr (std::is_same_v<ResourceType, Texture*> || std::is_same_v<ResourceType, Sampler*>)
                         {
                             for (auto* resource : value.values)
                             {

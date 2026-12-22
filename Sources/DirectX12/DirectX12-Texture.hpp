@@ -21,8 +21,14 @@ namespace TiRHI::DirectX12
 
         Texture() = delete;
         ~Texture();
-        RHI_MOVE_ONLY(Texture);
+        Texture(Texture&& other) noexcept;
+        Texture& operator=(Texture&& other) noexcept;
         Texture(Device& device);
+
+        const std::optional<TiRHI::DirectX12::Private::DescriptorHandle>& getCpuHandle() const
+        {
+            return m_cpuImageHandle;
+        }
 
         struct Private
         {
@@ -81,11 +87,15 @@ namespace TiRHI::DirectX12
 
         std::optional<TiRHI::DirectX12::Private::DescriptorHandle> m_renderTargetView;
 
+        std::optional<TiRHI::DirectX12::Private::DescriptorHandle> m_cpuImageHandle;
+
         std::optional<TiRHI::DirectX12::Private::DescriptorHandle> m_shaderRenderView;
 
         std::optional<TiRHI::DirectX12::Private::DescriptorHandle> m_unorderedAccessView;
 
         bool build(MComPtr<ID3D12Resource> image);
+
+        void release();
 
         bool createHandle();
     };

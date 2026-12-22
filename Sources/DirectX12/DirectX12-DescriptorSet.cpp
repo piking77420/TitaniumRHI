@@ -12,7 +12,7 @@ namespace TiRHI::DirectX12
 
     DescriptorSet::DescriptorSet(DescriptorSet&& other) noexcept
         : BaseType(std::move(other))
-        , m_bufferViews(std::exchange(other.m_bufferViews, {}))
+        , m_tables(std::exchange(other.m_tables, {}))
     {
     }
 
@@ -22,37 +22,65 @@ namespace TiRHI::DirectX12
         {
             retireAll();
             BaseType::operator=(std::move(other));
-            m_bufferViews = std::exchange(other.m_bufferViews, {});
+            m_tables = std::exchange(other.m_tables, {});
         }
         return *this;
     }
 
     bool DescriptorSet::buildImpl()
     {
-        m_bufferViews.resize(getBindingsLayout().bindings.size());
+        m_tables.resize(getBindingsLayout().bindings.size());
         return true;
+    }
+
+    DescriptorSet::DescriptorTable& DescriptorSet::resetTable(uint32_t index)
+    {
+        if (index >= m_tables.size())
+            m_tables.resize(index + 1);
+
+        // A previous draw may still reference the old table.
+        // defered destroy
+        retire(index);
+        return m_tables[index];
+    }
+
+    void DescriptorSet::onWriteImpl(const SampledImage& binding, const SampledImage::ValueType& entries)
+    {
+        auto& table = resetTable(binding.bindingIndex);
+        if (entries.size() != binding.count)
+            return;
+        table.handles[0] = Device::Private::getDescriptorManager(getDevice()).createTable(getDevice(), entries);
+        table.slotCount = table.handles[0] ? 1 : 0;
+    }
+
+    void DescriptorSet::onWriteImpl(const SamplerBinding& binding, const SamplerBinding::ValueType& entries)
+    {
+        auto& table = resetTable(binding.bindingIndex);
+        if (entries.size() != binding.count)
+            return;
+        table.handles[0] = Device::Private::getDescriptorManager(getDevice()).createTable(getDevice(), entries);
+        table.slotCount = table.handles[0] ? 1 : 0;
     }
 
     void DescriptorSet::onWriteImpl(const BufferBinding& binding, const BufferBinding::ValueType& entries)
     {
         const auto index = binding.bindingIndex;
-        if (index >= m_bufferViews.size())
-            m_bufferViews.resize(index + 1);
-
-        // A previous draw may still reference the old table. Never overwrite it in place.
-        auto& view = m_bufferViews[index];
-        retire(view);
-        if (entries.empty())
+        auto& view = resetTable(index);
+        if (entries.size() != binding.count)
             return;
 
-        size_t slotCount = 1;
-        for (const auto& entry : entries)
+        const size_t slotCount = [&]()
         {
-            if (!entry.buffer)
-                return;
-            if (entry.buffer->getFrameMode() == BufferFrameMode::PerFrame)
-                slotCount = getRHI().getFrameInFlight();
-        }
+            for (const auto& entry : entries)
+            {
+                if (!entry.buffer)
+                    return static_cast<size_t>(1);
+                if (entry.buffer->getFrameMode() == BufferFrameMode::PerFrame)
+                    return getRHI().getFrameInFlight();
+            }
+
+            return static_cast<size_t>(1);
+        }();
 
         const auto& layout = getBindingsLayout().bindings[index];
         BufferUsage type = BufferUsage::Structured;
@@ -62,16 +90,16 @@ namespace TiRHI::DirectX12
             type = BufferUsage::UnorderedAccess;
 
         auto& allocator = Device::Private::getDescriptorAllocatorCbvSrvUav(getDevice());
-        const auto increment = getDevice().getNativeDevice()->GetDescriptorHandleIncrementSize(
-            D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-        for (size_t slot = 0; slot < slotCount; ++slot)
+        const UINT increment =
+            getDevice().getNativeDevice()->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+        for (size_t slot = 0; slot < slotCount; slot++)
         {
             auto& handle = view.handles[slot];
             handle = allocator.create(getDevice(), binding.count);
             if (!handle)
             {
                 RHI_LOG_ERROR(L"Failed to allocate buffer descriptor table", Api);
-                retire(view);
+                retire(index);
                 return;
             }
 
@@ -82,7 +110,7 @@ namespace TiRHI::DirectX12
                 if (!entry.buffer->createView(type, entry.range, slot, destination))
                 {
                     RHI_LOG_ERROR(L"Failed to create buffer view", Api);
-                    retire(view);
+                    retire(index);
                     return;
                 }
                 destination.ptr += increment;
@@ -90,34 +118,38 @@ namespace TiRHI::DirectX12
         }
     }
 
-    std::optional<Private::DescriptorHandle> DescriptorSet::getBufferView(uint32_t bindingIndex) const
+    std::optional<Private::DescriptorHandle> DescriptorSet::getDescriptorTable(uint32_t bindingIndex) const
     {
-        if (bindingIndex >= m_bufferViews.size())
+        if (bindingIndex >= m_tables.size())
             return std::nullopt;
 
-        const auto& view = m_bufferViews[bindingIndex];
+        const auto& view = m_tables[bindingIndex];
         return view.handles[view.slotCount > 1 ? getRHI().getCurrentFrameSlot() : 0];
     }
 
-    void DescriptorSet::retire(BufferView& view)
+    void DescriptorSet::retire(size_t index)
     {
+        auto& view = m_tables[index];
         if (!view.slotCount)
             return;
 
-        auto& allocator = Device::Private::getDescriptorAllocatorCbvSrvUav(getDevice());
-        Device::Private::getDeferredDeletionQueue(getDevice()).retire(
-            getDevice().getRecordedFrameValue(), [&allocator, old = std::exchange(view, {})]() mutable
-            {
-                for (auto& handle : old.handles)
-                    if (handle)
-                        allocator.release(*handle);
-            });
+        auto& allocator = std::holds_alternative<SamplerBinding>(getBindingsLayout().bindings[index])
+                              ? Device::Private::getDescriptorAllocatorSampler(getDevice())
+                              : Device::Private::getDescriptorAllocatorCbvSrvUav(getDevice());
+        Device::Private::getDeferredDeletionQueue(getDevice())
+            .retire(getDevice().getRecordedFrameValue(),
+                    [&allocator, old = std::exchange(view, {})]() mutable
+                    {
+                        for (auto& handle : old.handles)
+                            if (handle)
+                                allocator.release(*handle);
+                    });
     }
 
     void DescriptorSet::retireAll()
     {
-        for (auto& view : m_bufferViews)
-            retire(view);
+        for (size_t index = 0; index < m_tables.size(); index++)
+            retire(index);
     }
 
 } // namespace TiRHI::DirectX12

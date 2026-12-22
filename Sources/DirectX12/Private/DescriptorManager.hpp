@@ -10,7 +10,7 @@ namespace TiRHI::DirectX12::Private
     struct DescriptorSetMapping
     {
         uint32_t layoutHash = 0;
-        // Each binding has one root table per visible stage. A sampler follows its texture.
+        // Each binding has one root table per visible stage.
         using StageIndices = std::array<uint32_t, static_cast<size_t>(ShaderStage::Count)>;
         std::vector<StageIndices> bindings;
     };
@@ -31,6 +31,9 @@ namespace TiRHI::DirectX12::Private
         ~DescriptorManager() = default;
 
         bool build(MComPtr<ID3D12Device> device);
+
+        template<typename Resource>
+        std::optional<DescriptorHandle> createTable(Device& device, const std::vector<Resource*>& resources);
 
         // TODO make a struct
         // to hash that have DescriptorSetLayoutEntries

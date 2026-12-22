@@ -231,7 +231,7 @@ namespace TiRHI::DirectX12::Private
             }
 
             D3D12_GPU_DESCRIPTOR_HANDLE srvGpuHandle = srvDescriptorHandle->gpuHandle;
-            srvGpuHandle.ptr += static_cast<UINT64>(descriptorStride) * (srcMip + 1);
+            srvGpuHandle.ptr += static_cast<UINT64>(descriptorStride) * srcMip;
             cmdList.SetComputeRootDescriptorTable(0, srvGpuHandle);
 
             D3D12_GPU_DESCRIPTOR_HANDLE uavGpuHandle = uavDescriptorHandle->gpuHandle;
