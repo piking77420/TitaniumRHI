@@ -52,7 +52,7 @@ namespace TiRHI::Vulkan
         return *this;
     }
 
-    bool GraphicPipeline::build()
+    bool GraphicPipeline::buildImpl()
     {
         if (!sanityCheck())
             return false;

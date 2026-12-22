@@ -41,7 +41,7 @@ namespace TiRHI::DirectX12
             }
         };
 
-        bool build();
+        bool buildImpl();
 
     private:
         friend Private;

@@ -33,7 +33,7 @@ namespace TiRHI::Vulkan
         return *this;
     }
 
-    bool ComputePipeline::build()
+    bool ComputePipeline::buildImpl()
     {
         const BinaryModule* computeBinary = nullptr;
         if (!getModule(&computeBinary, ShaderStage::Compute))

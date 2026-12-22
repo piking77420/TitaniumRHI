@@ -20,7 +20,7 @@ namespace TiRHI::DirectX12
     {
     }
 
-    bool GraphicPipeline::build()
+    bool GraphicPipeline::buildImpl()
     {
         if (!sanityCheck())
             return false;
