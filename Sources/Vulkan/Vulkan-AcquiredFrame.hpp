@@ -1,12 +1,13 @@
 #ifndef TITANIUM_VULKAN_ACQUIRE_FRAME_H
 #define TITANIUM_VULKAN_ACQUIRE_FRAME_H
 
+#include <Titanium/API.hpp>
 #include <Vulkan/Vulkan-Header.hpp>
 #include <Titanium/RHI-BaseAcquiredFrame.hpp>
 
 namespace TiRHI::Vulkan
 {
-    class AcquiredFrame : public BaseAcquiredFrame
+    class TITANIUM_API AcquiredFrame : public BaseAcquiredFrame
     {
     public:
         static constexpr TiRHI::RhiApi Api = RhiApi::Vulkan;

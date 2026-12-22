@@ -1,6 +1,7 @@
 #ifndef TITANIUM_VULKAN_SAMPLER_H
 #define TITANIUM_VULKAN_SAMPLER_H
 
+#include <Titanium/API.hpp>
 #include <Titanium/RHI-BaseSampler.hpp>
 #include <Vulkan/Vulkan-Header.hpp>
 #include <Titanium/Private/FrameTracked.hpp>
@@ -10,7 +11,7 @@ namespace TiRHI::Vulkan
     class RHI;
     class Device;
 
-    class Sampler : public TiRHI::BaseSampler<Sampler, Device>, public TiRHI::Private::FrameTracked<Sampler>
+    class TITANIUM_API Sampler : public TiRHI::BaseSampler<Sampler, Device>, public TiRHI::Private::FrameTracked<Sampler>
     {
     public:
         Sampler() = delete;

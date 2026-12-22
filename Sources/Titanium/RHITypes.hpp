@@ -1,6 +1,7 @@
 #ifndef TITANIUM_RHI_TYPES_H
 #define TITANIUM_RHI_TYPES_H
 
+#include <Titanium/API.hpp>
 #include <array>
 #include <compare>
 #include <functional>
@@ -189,7 +190,7 @@ namespace TiRHI
         }
     }
 
-    uint32_t pixelSizeFromFormat(Format format);
+    TITANIUM_API uint32_t pixelSizeFromFormat(Format format);
 
 #define RHI_SHADER_STAGE_LIST(X)                                                                                       \
     X(Vertex)                                                                                                          \

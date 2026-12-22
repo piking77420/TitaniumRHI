@@ -1,6 +1,7 @@
 #ifndef TITANIUM_DIRECTX12_SAMPLER_H
 #define TITANIUM_DIRECTX12_SAMPLER_H
 
+#include <Titanium/API.hpp>
 #include <Titanium/RHITypes.hpp>
 #include <Titanium/RHI-BaseSampler.hpp>
 #include <Titanium/Private/FrameTracked.hpp>
@@ -12,7 +13,7 @@ namespace TiRHI::DirectX12
     class RHI;
     class Device;
 
-    class Sampler : public BaseSampler<Sampler, Device>, public TiRHI::Private::FrameTracked<Sampler>
+    class TITANIUM_API Sampler : public BaseSampler<Sampler, Device>, public TiRHI::Private::FrameTracked<Sampler>
     {
     public:
         static constexpr TiRHI::RhiApi Api = RhiApi::DirectX12;

@@ -1,6 +1,7 @@
 #ifndef TITANIUM_DIRECTX12_FACTORY_H
 #define TITANIUM_DIRECTX12_FACTORY_H
 
+#include <Titanium/API.hpp>
 #include <d3d12.h>
 #include <dxgidebug.h>
 #include <dxgi1_6.h>
@@ -12,7 +13,7 @@
 
 namespace TiRHI::DirectX12
 {
-    class Factory
+    class TITANIUM_API Factory
     {
     public:
         Factory();

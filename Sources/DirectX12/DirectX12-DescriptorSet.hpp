@@ -1,6 +1,7 @@
 #ifndef TITANIUM_DIRECTX12_DESCRIPTOR_SET_H
 #define TITANIUM_DIRECTX12_DESCRIPTOR_SET_H
 
+#include <Titanium/API.hpp>
 #include <array>
 #include <optional>
 #include <vector>
@@ -17,7 +18,7 @@ namespace TiRHI::DirectX12
     class Sampler;
     class Buffer;
 
-    class DescriptorSet : public BaseDescriptorSet<DescriptorSet, Device, Texture, Sampler, Buffer>
+    class TITANIUM_API DescriptorSet : public BaseDescriptorSet<DescriptorSet, Device, Texture, Sampler, Buffer>
     {
     public:
         static constexpr TiRHI::RhiApi Api = RhiApi::DirectX12;

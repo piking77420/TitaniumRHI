@@ -1,6 +1,7 @@
 #ifndef TITANIUM_VULKAN_RENDER_PASS_DESCRIPTOR_H
 #define TITANIUM_VULKAN_RENDER_PASS_DESCRIPTOR_H
 
+#include <Titanium/API.hpp>
 #include <Vulkan/Vulkan-Header.hpp>
 #include <Titanium/RHI-BaseRenderPassDescriptor.hpp>
 
@@ -9,7 +10,7 @@ namespace TiRHI::Vulkan
     class RHI;
     class Device;
 
-    class RenderPassDescriptor : public BaseRenderPassDescriptor<RenderPassDescriptor, Device>
+    class TITANIUM_API RenderPassDescriptor : public BaseRenderPassDescriptor<RenderPassDescriptor, Device>
     {
     public:
         static constexpr TiRHI::RhiApi Api = RhiApi::Vulkan;

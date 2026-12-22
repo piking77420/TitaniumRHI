@@ -3,15 +3,17 @@ cmake_minimum_required(VERSION 3.26)
 add_library(TitaniumRHIInterface INTERFACE)
 
 target_sources(
-    TitaniumRHIInterface
-    INTERFACE
+    TitaniumRHI
+    PRIVATE
         Private/BaseTimeStampManager.cpp
         Private/BaseTimeStampManager.hpp
         Private/DeferredDeletionQueue.cpp
         Private/DeferredDeletionQueue.hpp
         Private/FrameTracked.hpp
         Private/StrongTypeId.hpp
+        API.hpp
         Log.hpp
+        RHI-BaseRHI.cpp
         RHI-BaseAcquiredFrame.cpp
         RHI-BaseAcquiredFrame.hpp
         RHI-Adapter.cpp

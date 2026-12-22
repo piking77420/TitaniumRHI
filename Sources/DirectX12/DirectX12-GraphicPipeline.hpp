@@ -1,6 +1,7 @@
 #ifndef TITANIUM_DIRECTX12_GRAPHIC_PIPELINE_H
 #define TITANIUM_DIRECTX12_GRAPHIC_PIPELINE_H
 
+#include <Titanium/API.hpp>
 #include <Titanium/RHI-SpecialMembers.hpp>
 #include <Titanium/RHI-BasePipeline.hpp>
 #include <DirectX12/DirectX12-Header.hpp>
@@ -19,7 +20,7 @@ namespace TiRHI::DirectX12
     class RenderPassDescriptor;
     class RenderTargets;
 
-    class GraphicPipeline
+    class TITANIUM_API GraphicPipeline
         : public BaseGraphicPipeline<GraphicPipeline, Device, DescriptorSet, RenderPassDescriptor, RenderTargets>,
           public TiRHI::Private::FrameTracked<GraphicPipeline>
     {

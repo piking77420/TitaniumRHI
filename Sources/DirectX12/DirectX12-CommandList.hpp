@@ -1,6 +1,7 @@
 #ifndef TITANIUM_DIRECTX12_COMMAND_LIST_H
 #define TITANIUM_DIRECTX12_COMMAND_LIST_H
 
+#include <Titanium/API.hpp>
 #include <vector>
 #include <optional>
 #include <variant>
@@ -31,7 +32,7 @@ namespace TiRHI::DirectX12
     class Texture;
     class Buffer;
 
-    class CommandList
+    class TITANIUM_API CommandList
         : public BaseCommandList<CommandList, Device, RenderTargets, RenderPassDescriptor, GraphicPipeline,
                                  ComputePipeline, DescriptorSet, Texture, Buffer, Private::TimeStampManager>
     {

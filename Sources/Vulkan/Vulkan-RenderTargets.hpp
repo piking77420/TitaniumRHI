@@ -1,6 +1,7 @@
 #ifndef TITANIUM_VULKAN_RENDER_TARGETS_H
 #define TITANIUM_VULKAN_RENDER_TARGETS_H
 
+#include <Titanium/API.hpp>
 #include <Titanium/RHI-BaseRenderTargets.hpp>
 #include <Vulkan/Vulkan-RenderPassDescriptor.hpp>
 #include <Titanium/Private/FrameTracked.hpp>
@@ -11,7 +12,7 @@ namespace TiRHI::Vulkan
     class Device;
     class Texture;
 
-    class RenderTargets : public BaseRenderTargets<RenderTargets, Device, Vulkan::RenderPassDescriptor, Vulkan::Texture>,
+    class TITANIUM_API RenderTargets : public BaseRenderTargets<RenderTargets, Device, Vulkan::RenderPassDescriptor, Vulkan::Texture>,
                           public TiRHI::Private::FrameTracked<RenderTargets>
     {
     public:

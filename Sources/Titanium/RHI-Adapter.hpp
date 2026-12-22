@@ -1,6 +1,7 @@
 #ifndef TITANIUM_ADAPTER_H
 #define TITANIUM_ADAPTER_H
 
+#include <Titanium/API.hpp>
 #include <span>
 #include <string>
 #include <string_view>
@@ -10,7 +11,7 @@
 
 namespace TiRHI
 {
-    class Adapter
+    class TITANIUM_API Adapter
     {
     public:
         struct Properties

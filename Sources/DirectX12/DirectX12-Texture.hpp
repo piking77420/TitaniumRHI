@@ -1,6 +1,7 @@
 #ifndef TITANIUM_DIRECTX12_TEXTURE_H
 #define TITANIUM_DIRECTX12_TEXTURE_H
 
+#include <Titanium/API.hpp>
 #include <D3D12MemAlloc.h>
 
 #include <Titanium/RHI-SpecialMembers.hpp>
@@ -14,7 +15,7 @@ namespace TiRHI::DirectX12
     class RHI;
     class Device;
 
-    class Texture : public BaseTexture<Texture, Device>, public TiRHI::Private::FrameTracked<Texture>
+    class TITANIUM_API Texture : public BaseTexture<Texture, Device>, public TiRHI::Private::FrameTracked<Texture>
     {
     public:
         static constexpr TiRHI::RhiApi Api = RhiApi::DirectX12;

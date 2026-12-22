@@ -1,6 +1,7 @@
 #ifndef TITANIUM_DIRECTX12_COMPUTE_PIPELINE_H
 #define TITANIUM_DIRECTX12_COMPUTE_PIPELINE_H
 
+#include <Titanium/API.hpp>
 #include <Titanium/RHI-SpecialMembers.hpp>
 #include <Titanium/RHI-BasePipeline.hpp>
 #include <DirectX12/DirectX12-Header.hpp>
@@ -16,7 +17,7 @@ namespace TiRHI::DirectX12
 {
     class Device;
 
-    class ComputePipeline : public BaseComputePipeline<ComputePipeline, Device, DescriptorSet>,
+    class TITANIUM_API ComputePipeline : public BaseComputePipeline<ComputePipeline, Device, DescriptorSet>,
                             public TiRHI::Private::FrameTracked<ComputePipeline>
     {
     public:

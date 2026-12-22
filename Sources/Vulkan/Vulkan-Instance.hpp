@@ -1,6 +1,7 @@
 #ifndef TITANIUM_VULKAN_INSTANCE_H
 #define TITANIUM_VULKAN_INSTANCE_H
 
+#include <Titanium/API.hpp>
 #include <set>
 #include <string>
 
@@ -12,7 +13,7 @@ namespace TiRHI::Vulkan
 {
     class RHI;
 
-    class Instance
+    class TITANIUM_API Instance
     {
     public:
         static constexpr TiRHI::RhiApi Api = RhiApi::Vulkan;

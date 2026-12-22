@@ -1,12 +1,13 @@
 #ifndef TITANIUM_DIRECTX12_ACQUIRE_FRAME_H
 #define TITANIUM_DIRECTX12_ACQUIRE_FRAME_H
 
+#include <Titanium/API.hpp>
 #include <Titanium/RHI-BaseAcquiredFrame.hpp>
 #include <DirectX12/DirectX12-Header.hpp>
 
 namespace TiRHI::DirectX12
 {
-    class AcquiredFrame : public BaseAcquiredFrame
+    class TITANIUM_API AcquiredFrame : public BaseAcquiredFrame
     {
     public:
         explicit AcquiredFrame() = default;

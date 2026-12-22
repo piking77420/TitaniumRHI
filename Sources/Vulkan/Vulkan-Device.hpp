@@ -1,6 +1,7 @@
 #ifndef TITANIUM_VULKAN_DEVICE_H
 #define TITANIUM_VULKAN_DEVICE_H
 
+#include <Titanium/API.hpp>
 #include <vector>
 #include <Vulkan/Vulkan-Header.hpp>
 #include <Titanium/RHI-BaseDevice.hpp>
@@ -18,7 +19,7 @@ namespace TiRHI::Vulkan
     class CommandList;
     class AcquiredFrame;
 
-    struct Allocator
+    struct TITANIUM_API Allocator
     {
         VmaAllocator vmaAllocator = VK_NULL_HANDLE;
 
@@ -33,7 +34,7 @@ namespace TiRHI::Vulkan
         }
     };
 
-    class Device : public BaseDevice<Device, RHI, AcquiredFrame, CommandList>
+    class TITANIUM_API Device : public BaseDevice<Device, RHI, AcquiredFrame, CommandList>
     {
     public:
         using _RHI = RHI;

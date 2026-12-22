@@ -1,6 +1,7 @@
 #ifndef TITANIUM_DIRECTX12_BUFFER_H
 #define TITANIUM_DIRECTX12_BUFFER_H
 
+#include <Titanium/API.hpp>
 #include <D3D12MemAlloc.h>
 
 #include <Titanium/RHI-SpecialMembers.hpp>
@@ -14,7 +15,7 @@ namespace TiRHI::DirectX12
     class RHI;
     class Device;
 
-    class Buffer : public BaseBuffer<Buffer, Device>
+    class TITANIUM_API Buffer : public BaseBuffer<Buffer, Device>
     {
     public:
         static constexpr TiRHI::RhiApi Api = RhiApi::DirectX12;

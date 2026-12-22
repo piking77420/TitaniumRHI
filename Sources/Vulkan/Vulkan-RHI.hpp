@@ -1,6 +1,7 @@
 #ifndef TITANIUM_VULKAN_RHI_H
 #define TITANIUM_VULKAN_RHI_H
 
+#include <Titanium/API.hpp>
 #include <Titanium/RHITypes.hpp>
 #include <Titanium/RHI-BaseRHI.hpp>
 
@@ -9,7 +10,7 @@
 
 namespace TiRHI::Vulkan
 {
-    class RHI : public TiRHI::BaseRHI<RHI>
+    class TITANIUM_API RHI : public TiRHI::BaseRHI<RHI>
     {
     public:
         static constexpr TiRHI::RhiApi Api = RhiApi::Vulkan;

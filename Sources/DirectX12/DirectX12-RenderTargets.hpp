@@ -1,6 +1,7 @@
 #ifndef TITANIUM_DIRECTX12_RENDER_TARGETS_H
 #define TITANIUM_DIRECTX12_RENDER_TARGETS_H
 
+#include <Titanium/API.hpp>
 #include <Titanium/RHI-SpecialMembers.hpp>
 #include <span>
 #include <vector>
@@ -14,7 +15,7 @@ namespace TiRHI::DirectX12
     class Device;
     class Texture;
 
-    class RenderTargets : public BaseRenderTargets<RenderTargets, Device, RenderPassDescriptor, Texture>
+    class TITANIUM_API RenderTargets : public BaseRenderTargets<RenderTargets, Device, RenderPassDescriptor, Texture>
     {
     public:
         static constexpr TiRHI::RhiApi Api = RhiApi::DirectX12;

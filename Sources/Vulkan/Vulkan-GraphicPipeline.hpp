@@ -1,6 +1,7 @@
 #ifndef TITANIUM_VULKAN_GRAPHIC_PIPELINE_H
 #define TITANIUM_VULKAN_GRAPHIC_PIPELINE_H
 
+#include <Titanium/API.hpp>
 #include <Titanium/RHI-BasePipeline.hpp>
 #include <Vulkan/Vulkan-Header.hpp>
 #include <Vulkan/Vulkan-DescriptorSet.hpp>
@@ -13,7 +14,7 @@ namespace TiRHI::Vulkan
     class RenderPassDescriptor;
     class RenderTargets;
 
-    class GraphicPipeline
+    class TITANIUM_API GraphicPipeline
         : public BaseGraphicPipeline<GraphicPipeline, Device, DescriptorSet, RenderPassDescriptor, RenderTargets>,
                             public TiRHI::Private::FrameTracked<GraphicPipeline>
     {

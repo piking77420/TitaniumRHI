@@ -1,6 +1,7 @@
 #ifndef TITANIUM_VULKAN_COMMAND_LIST_H
 #define TITANIUM_VULKAN_COMMAND_LIST_H
 
+#include <Titanium/API.hpp>
 #include <optional>
 #include <memory_resource>
 #include <map>
@@ -24,7 +25,7 @@ namespace TiRHI::Vulkan
     class Texture;
     class Buffer;
 
-    class CommandList : public BaseCommandList<CommandList, Device, Vulkan::RenderTargets, Vulkan::RenderPassDescriptor,
+    class TITANIUM_API CommandList : public BaseCommandList<CommandList, Device, Vulkan::RenderTargets, Vulkan::RenderPassDescriptor,
                                                Vulkan::GraphicPipeline, Vulkan::ComputePipeline, DescriptorSet, Texture,
                                                Buffer, TiRHI::Vulkan::Private::TimeStampManager>
     {

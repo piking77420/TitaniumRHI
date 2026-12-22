@@ -1,6 +1,7 @@
 #ifndef TITANIUM_VULKAN_DESCRIPTOR_SET_H
 #define TITANIUM_VULKAN_DESCRIPTOR_SET_H
 
+#include <Titanium/API.hpp>
 #include <Titanium/RHI-BaseDescriptorSet.hpp>
 #include <Vulkan/Vulkan-Header.hpp>
 #include <Vulkan/Private/DescriptorSetHandle.hpp>
@@ -18,7 +19,7 @@ namespace TiRHI::Vulkan
     class Sampler;
     class Buffer;
 
-    class DescriptorSet : public BaseDescriptorSet<DescriptorSet, Device, Texture, Sampler, Buffer>
+    class TITANIUM_API DescriptorSet : public BaseDescriptorSet<DescriptorSet, Device, Texture, Sampler, Buffer>
     {
     public:
         static constexpr TiRHI::RhiApi Api = RhiApi::Vulkan;

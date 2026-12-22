@@ -1,6 +1,7 @@
 #ifndef TITANIUM_DIRECTX12_DEVICE_H
 #define TITANIUM_DIRECTX12_DEVICE_H
 
+#include <Titanium/API.hpp>
 #include <span>
 
 #include <Titanium/RHI-SpecialMembers.hpp>
@@ -23,7 +24,7 @@ namespace TiRHI::DirectX12
     class Surface;
     class AcquiredFrame;
 
-    class Device : public BaseDevice<Device, RHI, AcquiredFrame, CommandList>
+    class TITANIUM_API Device : public BaseDevice<Device, RHI, AcquiredFrame, CommandList>
     {
     public:
         static constexpr TiRHI::RhiApi Api = RhiApi::DirectX12;
