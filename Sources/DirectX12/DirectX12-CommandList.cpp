@@ -688,6 +688,24 @@ namespace TiRHI::DirectX12
         trackResource(buffer);
     }
 
+    void CommandList::drawIndirectCount(Buffer& buffer, uint64_t offset, Buffer& countBuffer,
+                                        uint64_t countOffset, uint32_t maxDrawCount)
+    {
+        assert((buffer.getUsage() & BufferUsage::Indirect) != BufferUsage::None);
+        assert((countBuffer.getUsage() & BufferUsage::Indirect) != BufferUsage::None);
+        if (!buffer || !countBuffer || maxDrawCount == 0)
+            return;
+
+        auto* signature = Device::Private::getDrawSignatures(getDevice()).drawSignature.Get();
+        if (!signature)
+            return;
+        m_commandList->ExecuteIndirect(signature, maxDrawCount, buffer.getNativeBufferFrame(),
+                                       buffer.getFrameOffset() + offset, countBuffer.getNativeBufferFrame(),
+                                       countBuffer.getFrameOffset() + countOffset);
+        trackResource(buffer);
+        trackResource(countBuffer);
+    }
+
     void CommandList::drawIndexed(uint32_t indexCount, uint32_t instanceCount, uint32_t firstIndex,
                                   int32_t vertexOffset, uint32_t firstInstance)
     {
@@ -705,6 +723,24 @@ namespace TiRHI::DirectX12
         m_commandList->ExecuteIndirect(signature, drawCount, buffer.getNativeBufferFrame(),
                                        buffer.getFrameOffset() + offset, nullptr, 0ull);
         trackResource(buffer);
+    }
+
+    void CommandList::drawIndexedIndirectCount(Buffer& buffer, uint64_t offset, Buffer& countBuffer,
+                                               uint64_t countOffset, uint32_t maxDrawCount)
+    {
+        assert((buffer.getUsage() & BufferUsage::Indirect) != BufferUsage::None);
+        assert((countBuffer.getUsage() & BufferUsage::Indirect) != BufferUsage::None);
+        if (!buffer || !countBuffer || maxDrawCount == 0)
+            return;
+
+        auto* signature = Device::Private::getDrawSignatures(getDevice()).drawIndexedSignature.Get();
+        if (!signature)
+            return;
+        m_commandList->ExecuteIndirect(signature, maxDrawCount, buffer.getNativeBufferFrame(),
+                                       buffer.getFrameOffset() + offset, countBuffer.getNativeBufferFrame(),
+                                       countBuffer.getFrameOffset() + countOffset);
+        trackResource(buffer);
+        trackResource(countBuffer);
     }
 
     void CommandList::dispatchImpl(uint32_t x, uint32_t y, uint32_t z)

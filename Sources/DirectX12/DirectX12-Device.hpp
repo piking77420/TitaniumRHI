@@ -36,6 +36,7 @@ namespace TiRHI::DirectX12
         struct DrawIndirectSignatures
         {
             MComPtr<ID3D12CommandSignature> drawSignature;
+
             MComPtr<ID3D12CommandSignature> drawIndexedSignature;
         };
 
@@ -44,6 +45,11 @@ namespace TiRHI::DirectX12
             static DrawIndirectSignatures& getDrawIndirectSignatures(Device& device)
             {
                 return device.m_drawIndirectSignatures;
+            }
+
+            static const DrawIndirectSignatures& getDrawSignatures(const Device& device)
+            {
+                return device.m_drawSignatures;
             }
 
             static DirectX12::Private::DescriptorAllocator& getDescriptorAllocatorRTV(Device& device)
@@ -185,6 +191,7 @@ namespace TiRHI::DirectX12
         TiRHI::Private::DeferredDeletionQueue m_deferredDeletionQueue;
 
         DrawIndirectSignatures m_drawIndirectSignatures;
+        DrawIndirectSignatures m_drawSignatures;
 
         bool createDevice(const MComPtr<IDXGIAdapter1>& adapter1);
 

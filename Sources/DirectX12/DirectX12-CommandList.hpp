@@ -90,10 +90,16 @@ namespace TiRHI::DirectX12
 
         void drawIndirect(Buffer& buffer, uint64_t offset, uint32_t drawCount);
 
+        void drawIndirectCount(Buffer& buffer, uint64_t offset, Buffer& countBuffer, uint64_t countOffset,
+                               uint32_t maxDrawCount);
+
         void drawIndexed(uint32_t indexCount, uint32_t instanceCount, uint32_t firstIndex, int32_t vertexOffset,
                          uint32_t firstInstance);
 
         void drawIndexedIndirect(Buffer& buffer, uint64_t offset, uint32_t drawCount);
+
+        void drawIndexedIndirectCount(Buffer& buffer, uint64_t offset, Buffer& countBuffer, uint64_t countOffset,
+                                      uint32_t maxDrawCount);
 
         void dispatchImpl(uint32_t x, uint32_t y = 1, uint32_t z = 1);
 
@@ -128,8 +134,8 @@ namespace TiRHI::DirectX12
             }
         } m_recordStateD3D12;
 
-        using TrackedResource = std::variant<Texture*, Sampler*, Buffer*, GraphicPipeline*,
-                                             ComputePipeline*, Private::StagingBuffer>;
+        using TrackedResource =
+            std::variant<Texture*, Sampler*, Buffer*, GraphicPipeline*, ComputePipeline*, Private::StagingBuffer>;
 
         std::vector<MComPtr<ID3D12CommandAllocator>> m_allocators;
         MComPtr<ID3D12GraphicsCommandList4> m_commandList;

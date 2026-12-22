@@ -497,11 +497,16 @@ namespace TiRHI::DirectX12
             DirectX12::Private::createCommandSignature<DrawIndexedIndirectCommand>(
                 m_device.Get(), D3D12_INDIRECT_ARGUMENT_TYPE_DRAW_INDEXED);
 
+        m_drawSignatures.drawSignature = DirectX12::Private::createCommandSignature<DrawIndirectCommand>(
+            m_device.Get(), D3D12_INDIRECT_ARGUMENT_TYPE_DRAW);
+        m_drawSignatures.drawIndexedSignature = m_drawIndirectSignatures.drawIndexedSignature;
+
         // TODO check if support mesh shader
         // m_dispatchSignature =
         //   createCommandSignature<DispatchIndirectCommand>(m_device, D3D12_INDIRECT_ARGUMENT_TYPE_DISPATCH);
 
-        return m_drawIndirectSignatures.drawIndexedSignature && m_drawIndirectSignatures.drawSignature;
+        return m_drawIndirectSignatures.drawIndexedSignature && m_drawIndirectSignatures.drawSignature &&
+               m_drawSignatures.drawSignature;
     }
 
 }
